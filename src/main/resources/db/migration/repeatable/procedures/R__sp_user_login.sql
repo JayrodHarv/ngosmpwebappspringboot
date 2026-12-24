@@ -9,6 +9,6 @@ BEGIN
             password_hash,
             status
     FROM user
-    WHERE email = p_email;
+    WHERE email = p_email AND user_id NOT IN (SELECT user_id FROM system_user);
 END$$
 DELIMITER ;

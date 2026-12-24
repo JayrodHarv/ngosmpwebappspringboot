@@ -4,6 +4,8 @@ import com.jayrodharv.ngosmpwebappspringboot.model.Vote;
 import com.jayrodharv.ngosmpwebappspringboot.model.VoteOption;
 import com.jayrodharv.ngosmpwebappspringboot.model.VoteVM;
 import com.jayrodharv.ngosmpwebappspringboot.service.VoteService;
+import java.time.LocalDateTime;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
@@ -11,8 +13,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.time.LocalDateTime;
-
+@Profile("legacy")
 @Controller
 @RequestMapping("/votes")
 public class VoteController {
@@ -118,12 +119,8 @@ public class VoteController {
             @RequestParam int optionId,
             @AuthenticationPrincipal UserDetails principal,
             RedirectAttributes ra) {
-        try {
-            voteService.cast(principal.getUsername(), voteId, optionId);
-            ra.addFlashAttribute("success", "Vote cast!");
-        } catch (Exception e) {
-            ra.addFlashAttribute("error", "Could not cast vote: " + e.getMessage());
-        }
+        voteService.cast(principal.getUsername(), voteId, optionId);
+        ra.addFlashAttribute("success", "Vote cast!");
         return "redirect:/votes/" + voteId;
     }
 

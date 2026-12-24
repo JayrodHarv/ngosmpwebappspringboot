@@ -10,18 +10,16 @@ import com.jayrodharv.ngosmpwebappspringboot.dto.user.UserProfileDTO;
 import com.jayrodharv.ngosmpwebappspringboot.model.Permission;
 import com.jayrodharv.ngosmpwebappspringboot.pagination.PageRequest;
 import com.jayrodharv.ngosmpwebappspringboot.pagination.PageResult;
-
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
-
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @AllArgsConstructor
@@ -41,11 +39,11 @@ public class UserService implements UserDetailsService {
         UserLoginDTO user = userDao.loginUser(email);
 
         if (user == null) {
-            throw new UsernameNotFoundException("No user found: " + email);
+            throw new UsernameNotFoundException("Account not found");
         }
 
-        if ("locked".equalsIgnoreCase(user.status())) {
-            throw new LockedException("Account is locked: " + email);
+        if (!"ACTIVE".equalsIgnoreCase(user.status())) {
+            throw new LockedException("Account is not active");
         }
 
         Integer userId = user.userId();
@@ -67,6 +65,7 @@ public class UserService implements UserDetailsService {
 
         return new CustomUserDetails(
             email,
+            user.displayName(),
             user.passwordHash(),
             authorities,
             userId,
@@ -79,6 +78,7 @@ public class UserService implements UserDetailsService {
     // CRUD (DAO-backed)
     // ─────────────────────────────────────────────
 
+    @Transactional
     public Integer register(String email, String displayName, String rawPassword) {
         return userDao.registerUser(
             email,

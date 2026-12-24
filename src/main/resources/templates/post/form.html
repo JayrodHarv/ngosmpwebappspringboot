@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
+<head><title>Create Post</title></head>
+<body>
+<main layout:fragment="content" class="wrap composer">
+    <section th:if="${conflict}" class="panel padded">
+        <h1>Another tab saved changes</h1>
+        <p>Nothing was overwritten. Copy your unsaved text below, then reopen the draft.</p>
+        <label for="unsaved">Unsaved title and story</label>
+        <textarea id="unsaved" class="form-control mb-3" rows="12" readonly
+                  th:text="${form.title + '&#10;&#10;' + form.body}"></textarea>
+        <a th:href="@{/posts/{id}/edit(id=${id})}">Open saved draft</a>
+    </section>
+    <th:block th:unless="${conflict}">
+        <div class="split heading">
+            <h1 th:text="${draft == null or created == true ? 'Create New Post' : 'Edit Draft'}"></h1>
+            <a class="btn" href="/posts/drafts"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#x"></use></svg> Cancel</a>
+        </div>
+        <form id="wizard" method="post" th:object="${form}" th:attr="data-start=${created == true ? 2 : 1}"
+              th:action="${draft == null} ? @{/posts} : @{/posts/{id}/edit(id=${draft.id})}">
+            <input th:if="${draft != null}" type="hidden" name="revision" th:value="${revision}">
+            <nav class="steps" aria-label="Post creation steps">
+                <button type="button" th:each="step,iter : ${ {'Basic Info','Post Details','Media'} }" th:disabled="${draft == null and iter.index > 0}">
+                    <b th:text="${iter.count}"></b><span th:text="${step}"></span></button>
+            </nav>
+            <section class="step panel">
+                <h2>Step 1: Basic Information</h2><p>Provide the basic details for your post.</p>
+                <div class="panel padded">
+                    <label for="kind">Post Type</label>
+                    <p>What type of post are you creating?</p>
+                    <select id="kind" name="type" th:if="${draft == null}">
+                        <option th:each="type : ${types}" th:value="${type}" th:selected="${type == selectedType}"
+                                th:text="${#strings.capitalize(type)}"></option>
+                    </select>
+                    <input id="kind" th:if="${draft != null}" readonly th:value="${#strings.capitalize(draft.type)}">
+                    <div class="notice"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#info"></use></svg> <span th:text="${draft == null ? 'Next saves a private draft and locks your post type.' : 'Only you can see this draft. Save your edits before leaving.'}"></span></div>
+                    <label for="title">Title <em>*</em></label><p>Give your post a clear and descriptive title.</p>
+                    <input th:field="*{title}" maxlength="255" placeholder="Enter a title…">
+                    <small class="counter"></small><p class="danger" th:errors="*{title}"></p>
+                    <label for="body">Description <em>*</em></label><p>Describe your post. Both fields are required to publish.</p>
+                    <textarea th:field="*{body}" maxlength="50000" rows="7" placeholder="Write your description…"></textarea>
+                    <small class="counter"></small><p class="danger" th:errors="*{body}"></p>
+                </div>
+                <div class="actions">
+                    <button class="btn" type="submit"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#save"></use></svg> Save Draft</button>
+                    <button th:if="${draft == null}" class="btn green" type="submit">Next <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-right"></use></svg></button>
+                    <button th:if="${draft != null}" class="btn green next" type="button">Next <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-right"></use></svg></button>
+                </div>
+            </section>
+            <th:block th:if="${draft != null}">
+                <section class="step panel">
+                    <h2>Step 2: Post Details</h2><p>Add optional details to help players find your post.</p>
+                    <div class="build-fields" th:if="${draft.type == 'build'}">
+                        <div><label for="x">Coordinates</label><p>Where is this build located?</p>
+                            <div class="row"><input type="number" placeholder="X" aria-label="X" th:field="*{x}"><input type="number" placeholder="Y" aria-label="Y" th:field="*{y}"><input type="number" placeholder="Z" aria-label="Z" th:field="*{z}"></div>
+                            <p class="danger" th:if="${#fields.hasErrors('x') or #fields.hasErrors('y') or #fields.hasErrors('z')}">Check the coordinates.</p></div>
+                        <div><label for="dateBuilt">Date Built</label><p>When was this built?</p><input type="date" th:field="*{dateBuilt}"><p class="danger" th:if="${#fields.hasErrors('dateBuilt')}">Check the date.</p></div>
+                    </div>
+                    <label for="tags">Tags</label><p>Separate up to 10 tags with commas.</p>
+                    <input th:field="*{tags}" placeholder="Medieval, Harbor, Survival"><p class="danger" th:errors="*{tags}"></p>
+                    <div class="actions"><button type="button" class="btn back"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-left"></use></svg> Back</button>
+                        <button class="btn" type="submit"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#save"></use></svg> Save Draft</button>
+                        <button type="button" class="btn green next">Next <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-right"></use></svg></button></div>
+                </section>
+                <section class="step panel">
+                    <h2>Step 3: Add Media</h2><p>Upload images and videos to showcase your post.</p>
+                    <section th:replace="~{fragments/media :: editor(${draft.id})}"></section>
+                    <div class="actions"><button type="button" class="btn back"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-left"></use></svg> Back</button>
+                        <button class="btn" type="submit"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#save"></use></svg> Save Draft</button>
+                        <button class="btn green" type="submit" th:formaction="@{/posts/{id}/publish(id=${draft.id})}"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#check"></use></svg> Publish Post</button></div>
+                </section>
+            </th:block>
+        </form>
+    </th:block>
+</main>
+</body>
+</html>

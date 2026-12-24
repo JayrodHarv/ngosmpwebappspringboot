@@ -1,5 +1,6 @@
 package com.jayrodharv.ngosmpwebappspringboot.logging;
 
+import com.jayrodharv.ngosmpwebappspringboot.config.CustomUserDetails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
@@ -37,6 +38,7 @@ public class AppLogger {
 
     private String currentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return (auth != null && auth.isAuthenticated()) ? auth.getName() : "anonymous";
+        return auth != null && auth.getPrincipal() instanceof CustomUserDetails user
+                ? "userId=" + user.getUserId() : "anonymous";
     }
 }

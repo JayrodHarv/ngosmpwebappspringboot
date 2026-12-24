@@ -1,0 +1,158 @@
+package com.jayrodharv.ngosmpwebappspringboot.media;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.*;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.*;
+
+@Service
+@Slf4j
+public class MediaService {
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate transactions;
+    private final Path root;
+
+    public MediaService(JdbcTemplate jdbc, TransactionTemplate transactions, @Value("${app.upload.dir}") String dir) {
+        this.jdbc = jdbc;
+        this.transactions = transactions;
+        this.root = Path.of(dir).toAbsolutePath().normalize();
+    }
+
+    /** The caller supplies only IDs from the current authorized page. */
+    public Map<Long, List<Attachment>> forPosts(List<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+        Map<Long, List<Attachment>> result = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT pf.post_id, f.file_id, f.name, f.mime_type, f.size_bytes
+                FROM post_file pf JOIN file f USING (file_id)
+                WHERE pf.post_id IN (%s)
+                ORDER BY pf.post_id, pf.role = 'COVER' DESC, pf.sort_order, pf.file_id
+                """.formatted(placeholders), (RowCallbackHandler) rs -> {
+            var item = new Attachment(rs.getLong(2), rs.getString(3), rs.getString(4), rs.getLong(5));
+            result.computeIfAbsent(rs.getLong(1), key -> new ArrayList<>()).add(item);
+        }, ids.toArray());
+        return result;
+    }
+
+    private void requireOwner(long post, int owner, boolean lock) {
+        String sql = "SELECT post_id FROM post WHERE post_id=? AND created_by=? AND status IN ('DRAFT','PUBLISHED')";
+        if (jdbc.queryForList(sql + (lock ? " FOR UPDATE" : ""), Long.class, post, owner).isEmpty()) {
+            throw new ResponseStatusException(NOT_FOUND);
+        }
+    }
+
+    public List<Attachment> add(long post, int owner, MultipartFile upload) {
+        requireOwner(post, owner, false);
+        if (upload.isEmpty()) throw new ResponseStatusException(BAD_REQUEST);
+        if (upload.getSize() > 50L * 1024 * 1024) throw new ResponseStatusException(PAYLOAD_TOO_LARGE);
+        try {
+            Files.createDirectories(root);
+            Path staging = Files.createTempFile(root, "incoming-", ".part");
+            try {
+                // Servlet multipart streams may only be transferred once. Probe the staged file.
+                MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                try (var in = new DigestInputStream(upload.getInputStream(), digest)) {
+                    Files.copy(in, staging, StandardCopyOption.REPLACE_EXISTING);
+                }
+                MediaProbe info = MediaProbe.inspect(staging);
+                String hash = HexFormat.of().formatHex(digest.digest());
+                return transactions.execute(status -> attach(post, owner, staging, info, hash, upload.getSize()));
+            } finally {
+                Files.deleteIfExists(staging);
+            }
+        } catch (IOException | NoSuchAlgorithmException failure) {
+            throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Cannot process upload", failure);
+        }
+    }
+
+    private List<Attachment> attach(long post, int owner, Path staging, MediaProbe info, String hash, long size) {
+        requireOwner(post, owner, true);
+        var existing = items(post);
+        if (existing.size() >= 20) throw new ResponseStatusException(CONFLICT);
+        String path = hash + "." + info.extension();
+        // Shared files never disclose the name supplied by a different uploader.
+        jdbc.update("""
+                INSERT INTO file(name, file_type, hash, path, extension, mime_type, size_bytes, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE file_id=file_id
+                """, (info.video() ? "Video-" : "Image-") + path.substring(0, 8) + "." + info.extension(),
+                info.video() ? "VIDEO" : "IMAGE", hash, path, info.extension(), info.mime(), size, owner);
+        long id = jdbc.queryForObject("SELECT file_id FROM file WHERE hash=? FOR UPDATE", Long.class, hash);
+        if (existing.stream().anyMatch(item -> item.id() == id)) throw new ResponseStatusException(CONFLICT);
+        if (info.video()) {
+            jdbc.update("""
+                    INSERT INTO video(video_id,width_px,height_px,duration_seconds) VALUES (?,?,?,?)
+                    ON DUPLICATE KEY UPDATE video_id=video_id
+                    """, id, info.width(), info.height(), info.seconds());
+        } else {
+            jdbc.update("""
+                    INSERT INTO image(image_id,width_px,height_px) VALUES (?,?,?) ON DUPLICATE KEY UPDATE image_id=image_id
+                    """, id, info.width(), info.height());
+        }
+        jdbc.update("INSERT INTO post_file(post_id,file_id,role,sort_order,created_by) VALUES(?,?,?,?,?)",
+                post, id, existing.isEmpty() ? "COVER" : "GALLERY", existing.size(), owner);
+        try {
+            Path destination = root.resolve(path);
+            if (!Files.exists(destination)) Files.move(staging, destination, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException failure) {
+            throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Unable to store media", failure);
+        }
+        log.info("Attached media postId={} fileId={} userId={}", post, id, owner);
+        return items(post);
+    }
+
+    private List<Attachment> items(long post) {
+        return forPosts(List.of(post)).getOrDefault(post, List.of());
+    }
+
+    @Transactional
+    public List<Attachment> action(long post, long file, String action, int owner) {
+        requireOwner(post, owner, true);
+        List<Long> ids = new ArrayList<>(items(post).stream().map(Attachment::id).toList());
+        int from = ids.indexOf(file);
+        if (from < 0) throw new ResponseStatusException(NOT_FOUND);
+        ids.remove(from);
+        switch (action) {
+            case "remove" -> jdbc.update("DELETE FROM post_file WHERE post_id=? AND file_id=?", post, file);
+            case "cover" -> ids.add(0, file);
+            case "left" -> ids.add(Math.max(0, from - 1), file);
+            case "right" -> ids.add(Math.min(ids.size(), from + 1), file);
+            default -> throw new ResponseStatusException(BAD_REQUEST);
+        }
+        // The first item is always the cover, including after removing the previous cover.
+        for (int i = 0; i < ids.size(); i++) {
+            jdbc.update("UPDATE post_file SET role=?, sort_order=? WHERE post_id=? AND file_id=?",
+                    i == 0 ? "COVER" : "GALLERY", i, post, ids.get(i));
+        }
+        log.info("Media action={} postId={} fileId={} userId={}", action, post, file, owner);
+        return items(post);
+    }
+
+    public record Download(FileSystemResource resource, String mime) {}
+
+    public Download file(long post, long id, Integer user) {
+        return jdbc.query("""
+                SELECT f.path, f.mime_type FROM file f JOIN post_file pf USING(file_id) JOIN post p USING(post_id)
+                WHERE pf.post_id=? AND pf.file_id=? AND (p.status='PUBLISHED' OR (p.status='DRAFT' AND p.created_by=?))
+                """, (rs, row) -> {
+            Path path = root.resolve(rs.getString(1)).normalize();
+            if (!path.startsWith(root) || !Files.isRegularFile(path)) throw new ResponseStatusException(NOT_FOUND);
+            return new Download(new FileSystemResource(path), rs.getString(2));
+        }, post, id, user).stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    }
+}

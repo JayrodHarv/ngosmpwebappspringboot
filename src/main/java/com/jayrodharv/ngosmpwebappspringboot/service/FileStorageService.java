@@ -37,14 +37,14 @@ public class FileStorageService {
         try {
             Files.createDirectories(destination.getParent());
         } catch (IOException e) {
-            throw new IOException("Unable to find or create parent directories: " + destination.getParent());
+            throw new IOException("Unable to find or create parent directories: " + destination.getParent(), e);
         }
 
         if (!Files.exists(destination)) {
             try {
                 file.transferTo(destination);
             } catch (IllegalStateException | IOException e) {
-                throw new IOException("Unable to store file at path: " + destination);
+                throw new IOException("Unable to store file at path: " + destination, e);
             }
         }
 
@@ -93,7 +93,7 @@ public class FileStorageService {
                     digest.update(buffer, 0, bytesRead);
                 }
             } catch (IOException e) {
-                throw new IOException("Unable to produce hash for file");
+                throw new IOException("Unable to produce hash for file", e);
             }
 
             return HexFormat.of()

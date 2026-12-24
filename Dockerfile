@@ -14,13 +14,16 @@ RUN ./mvnw clean package -DskipTests
 
 # --- Stage 2: run it in a minimal JRE image ---------------------------------
 FROM eclipse-temurin:21-jre-jammy
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Don't run as root inside the container
 RUN addgroup --system spring && adduser --system --ingroup spring spring
 
 # Create the logs directory owned by the spring user before switching to it
-RUN mkdir -p /app/logs && chown spring:spring /app/logs
+RUN mkdir -p /app/logs /app/uploads && chown spring:spring /app/logs /app/uploads
 
 USER spring:spring
 

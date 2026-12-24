@@ -1,8 +1,11 @@
 package com.jayrodharv.ngosmpwebappspringboot.config;
 
 import com.jayrodharv.ngosmpwebappspringboot.service.UserService;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -10,17 +13,11 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
-/**
- * Central Spring Security configuration.
- *
- * Route security rules live here. Fine-grained method-level security
- * (e.g. @PreAuthorize) is enabled via @EnableMethodSecurity.
- *
- * Role mapping:
- *   DB RoleID "Admin" → Spring authority ROLE_Admin
- *   DB RoleID "User"  → Spring authority ROLE_User
- */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -44,13 +41,34 @@ public class SecurityConfig {
     // ── HTTP Security ─────────────────────────────────────────────────────────
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) throws Exception {
+        var paths = PathPatternRequestMatcher.withDefaults();
+        var api = new org.springframework.security.web.util.matcher.OrRequestMatcher(
+                paths.matcher("/api/**"), paths.matcher("/posts/{id}/media/**"));
+        var login = new LoginUrlAuthenticationEntryPoint("/auth/login");
         http
+            .exceptionHandling(handler -> handler
+                .authenticationEntryPoint((request, response, ex) -> {
+                    if (api.matches(request)) {
+                        errors.resolveException(request, response, null,
+                                new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+                    } else {
+                        login.commence(request, response, ex);
+                    }
+                })
+                .accessDeniedHandler((request, response, ex) -> {
+                    if (api.matches(request)) {
+                        errors.resolveException(request, response, null, ex);
+                    } else {
+                        response.sendError(HttpStatus.FORBIDDEN.value());
+                    }
+                }))
             .authorizeHttpRequests(auth -> auth
                 // Public pages
-                .requestMatchers("/", "/auth/**", "/css/**", "/js/**", "/images/**",
-                                 "/uploads/**", "/error").permitAll()
-                // Build listing is public; creation/edit requires login
+                .requestMatchers("/", "/feed", "/media/**", "/auth/**", "/css/**", "/js/**", "/images/**",
+                                 "/error").permitAll()
+                .requestMatchers(HttpMethod.GET, "/posts/{id:[0-9]+}").permitAll()
                 .requestMatchers("/builds").permitAll()
                 .requestMatchers("/builds/new", "/builds/*/edit",
                                  "/builds/*/images/**").authenticated()
@@ -77,7 +95,6 @@ public class SecurityConfig {
                 .deleteCookies("JSESSIONID")
                 .permitAll()
             )
-            .rememberMe(remember -> remember.key("smp-remember-me-key"))
             .sessionManagement(session -> session
                 .maximumSessions(1)
             );

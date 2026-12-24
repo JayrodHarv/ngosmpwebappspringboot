@@ -10,6 +10,8 @@ RUN ./mvnw dependency:go-offline -B
 # This COPY only matters for the very first build. Once the container is
 # running, docker-compose.override.yml bind-mounts ./src over this so edits
 # on your host are picked up immediately by spring-boot-devtools.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 COPY src ./src
 
 EXPOSE 8080

@@ -1,0 +1,19 @@
+<article th:fragment="card" class="entry" th:with="files=${covers.get(post.id)}, url=${drafts} ? @{/posts/{id}/edit(id=${post.id})} : @{/posts/{id}(id=${post.id})}">
+    <a class="thumb" th:href="${url}" aria-label="Open post" tabindex="-1">
+        <th:block th:if="${not #lists.isEmpty(files)}" th:with="file=${files[0]}, src=@{/media/{id}/{file}(id=${post.id},file=${file.id})}">
+            <img th:if="${#strings.startsWith(file.mime, 'image/')}" loading="lazy" th:src="${src}" alt="">
+            <video th:unless="${#strings.startsWith(file.mime, 'image/')}" muted playsinline preload="metadata" th:src="${src + '#t=0.1'}"></video>
+            <span class="count"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#images"></use></svg> <span th:text="${#lists.size(files)}"></span></span>
+        </th:block>
+        <span th:if="${#lists.isEmpty(files)}" class="no-cover"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#file-text"></use></svg><span th:text="${post.type}"></span></span>
+    </a>
+    <div class="entry-body">
+        <span class="badge" th:attr="data-kind=${post.type}" th:text="${post.type}"></span>
+        <h3><a th:href="${url}" th:text="${post.title.isBlank() ? 'Untitled draft' : post.title}"></a></h3>
+        <p class="excerpt" th:text="${post.body}"></p>
+        <div class="tags"><span th:each="label : ${post.labels()}" th:text="${label}"></span></div>
+        <div class="byline"><span class="avatar" th:attr="data-player=${post.author}"></span><b th:text="${post.author}"></b> ·
+            <time th:text="${#temporals.format(drafts ? post.updatedAt : post.publishedAt, 'MMM d, yyyy')}"></time>
+        </div>
+    </div>
+</article>

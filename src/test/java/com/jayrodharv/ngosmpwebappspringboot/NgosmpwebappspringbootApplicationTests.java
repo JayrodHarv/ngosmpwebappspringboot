@@ -1,9 +1,8 @@
 package com.jayrodharv.ngosmpwebappspringboot;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+@PortalTest
 class NgosmpwebappspringbootApplicationTests {
 
 	@Test

@@ -31,7 +31,7 @@ public class UserDAO {
         String passwordHash
     ) throws DataAccessException {
         
-        SimpleJdbcCall call = new SimpleJdbcCall(jdbc).withProcedureName("sp_register_user");
+        SimpleJdbcCall call = new SimpleJdbcCall(jdbc).withProcedureName("sp_user_register");
 
         Map<String, Object> result = call.execute(
             new MapSqlParameterSource()
@@ -40,14 +40,14 @@ public class UserDAO {
                 .addValue("p_password_hash", passwordHash)
         );
 
-        return ((Integer) result.get("p_user_id"));
+        return ((Number) result.get("p_user_id")).intValue();
     }
 
     public UserLoginDTO loginUser(String email) throws DataAccessException {
         
         List<UserLoginDTO> results = 
             jdbc.query(
-                "CALL sp_login_user(?)",
+                "CALL sp_user_login(?)",
                 (rs, rowNum) ->
                     new UserLoginDTO(
                         rs.getInt("user_id"),
@@ -194,7 +194,7 @@ public class UserDAO {
     public List<PermissionDTO> getUserPermissions(Integer userId) {
         
         return jdbc.query(
-            "CALL sp_get_user_permissions(?)",
+            "CALL sp_user_permission_list(?)",
             (rs, rowNum) ->
                 new PermissionDTO(
                     rs.getInt("permission_id"),
@@ -208,7 +208,7 @@ public class UserDAO {
     public List<RoleDTO> getUserRoles(Integer userId) {
         
         return jdbc.query(
-            "CALL sp_get_user_roles(?)",
+            "CALL sp_user_role_list(?)",
             (rs, rowNum) ->
                 new RoleDTO(
                     rs.getInt("role_id"),

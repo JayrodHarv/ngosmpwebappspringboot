@@ -1,14 +1,15 @@
 package com.jayrodharv.ngosmpwebappspringboot.controller;
 
 import com.jayrodharv.ngosmpwebappspringboot.config.CustomUserDetails;
-import com.jayrodharv.ngosmpwebappspringboot.dto.build.BuildListDTO;
 import com.jayrodharv.ngosmpwebappspringboot.dto.build.BuildFormDTO;
+import com.jayrodharv.ngosmpwebappspringboot.dto.build.BuildListDTO;
 import com.jayrodharv.ngosmpwebappspringboot.pagination.PageRequest;
 import com.jayrodharv.ngosmpwebappspringboot.pagination.PageResult;
 import com.jayrodharv.ngosmpwebappspringboot.service.*;
-
+import java.util.List;
+import java.util.Set;
 import lombok.AllArgsConstructor;
-
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -17,9 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.util.List;
-import java.util.Set;
-
+@Profile("legacy")
 @Controller
 @AllArgsConstructor
 @RequestMapping("/builds")
@@ -81,14 +80,9 @@ public class BuildController extends BaseController {
     public String create(
             @ModelAttribute("form") BuildFormDTO form,
             RedirectAttributes ra) {
-        try {
-            Integer buildId = buildService.createBuild(form);
-            ra.addFlashAttribute("success", "Build created successfully!");
-            return "redirect:/builds";
-        } catch (Exception e) {
-            ra.addFlashAttribute("error", "Failed to create build: " + e.getMessage());
-            return "redirect:/builds/new";
-        }
+        buildService.createBuild(form);
+        ra.addFlashAttribute("success", "Build created successfully!");
+        return "redirect:/builds";
     }
 
     @GetMapping("/{buildId}/edit")
@@ -111,24 +105,19 @@ public class BuildController extends BaseController {
             @RequestParam(required = false) Integer zCoord,
             @RequestParam String description,
             RedirectAttributes ra) {
-        try {
-            // Build build = new Build();
-            // build.setBuildId(buildId);
-            // build.setWorldId(worldId);
-            // build.setBuildTypeId(buildTypeId);
-            // build.setDateBuilt(dateBuilt != null && !dateBuilt.isBlank()
-            // ? LocalDate.parse(dateBuilt) : null);
-            // build.setXCoord(xCoord);
-            // build.setYCoord(yCoord);
-            // build.setZCoord(zCoord);
-            // build.setDescription(description);
-            // buildService.update(build);
-            // ra.addFlashAttribute("success", "Build updated!");
-            return "redirect:/builds/" + buildId;
-        } catch (Exception e) {
-            ra.addFlashAttribute("error", "Update failed: " + e.getMessage());
-            return "redirect:/builds/" + buildId + "/edit";
-        }
+        // Build build = new Build();
+        // build.setBuildId(buildId);
+        // build.setWorldId(worldId);
+        // build.setBuildTypeId(buildTypeId);
+        // build.setDateBuilt(dateBuilt != null && !dateBuilt.isBlank()
+        // ? LocalDate.parse(dateBuilt) : null);
+        // build.setXCoord(xCoord);
+        // build.setYCoord(yCoord);
+        // build.setZCoord(zCoord);
+        // build.setDescription(description);
+        // buildService.update(build);
+        // ra.addFlashAttribute("success", "Build updated!");
+        return "redirect:/builds/" + buildId;
     }
 
     // ── DELETE ────────────────────────────────────────────────────────────────
@@ -147,12 +136,8 @@ public class BuildController extends BaseController {
             @RequestParam MultipartFile image,
             @RequestParam(defaultValue = "false") boolean isPrimary,
             RedirectAttributes ra) {
-        try {
-            // buildService.addImage(buildId, image, isPrimary);
-            ra.addFlashAttribute("success", "Image uploaded.");
-        } catch (Exception e) {
-            ra.addFlashAttribute("error", "Image upload failed: " + e.getMessage());
-        }
+        // buildService.addImage(buildId, image, isPrimary);
+        ra.addFlashAttribute("success", "Image uploaded.");
         return "redirect:/builds/" + buildId;
     }
 

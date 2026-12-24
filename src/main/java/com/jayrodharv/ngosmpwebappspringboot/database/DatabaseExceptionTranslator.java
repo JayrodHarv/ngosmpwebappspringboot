@@ -10,7 +10,7 @@ public class DatabaseExceptionTranslator {
 
     public ValidationException translate(DataIntegrityViolationException ex) {
 
-        String message = ex.getMostSpecificCause().getMessage();
+        String message = String.valueOf(ex.getMostSpecificCause().getMessage());
 
         // MySQL/MariaDB unique constraint violations usually contain the index name
         if (message.contains("uq_user_email")) {
@@ -21,7 +21,6 @@ public class DatabaseExceptionTranslator {
             return new ValidationException("displayName", "Display name is already in use.");
         }
 
-        // fallback
-        return new ValidationException("general", "A database error occurred.");
+        throw ex;
     }
 }

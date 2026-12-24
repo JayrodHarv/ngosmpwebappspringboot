@@ -428,7 +428,7 @@ CREATE TABLE post_field_value (
             ON UPDATE CASCADE
             ON DELETE CASCADE,
 
-    INDEX idx_post_field_value_field_text      (field_id, value_text),
+    INDEX idx_post_field_value_field_text      (field_id, value_text(191)),
     INDEX idx_post_field_value_field_number    (field_id, value_number),
     INDEX idx_post_field_value_field_boolean   (field_id, value_boolean),
     INDEX idx_post_field_value_field_date      (field_id, value_date),
@@ -476,11 +476,11 @@ CREATE TABLE post_reference (
     CONSTRAINT pk_post_reference                     PRIMARY KEY (post_id, referenced_post_id),
     CONSTRAINT fk_post_reference_post_id             FOREIGN KEY (post_id)
         REFERENCES post(post_id)
-            ON UPDATE CASCADE
+            ON UPDATE RESTRICT
             ON DELETE CASCADE,
     CONSTRAINT fk_post_reference_referenced_post_id  FOREIGN KEY (referenced_post_id)
         REFERENCES post(post_id)
-            ON UPDATE CASCADE
+            ON UPDATE RESTRICT
             ON DELETE CASCADE,
     CONSTRAINT fk_post_reference_created_by          FOREIGN KEY (created_by)
         REFERENCES user(user_id)
@@ -511,7 +511,7 @@ CREATE TABLE build (
 /*--------------------------------- VOTE (DETAIL) ----------------------------------*/
 
 CREATE TABLE vote (
-    vote_id         INT UNSIGNED                    NOT NULL    AUTO_INCREMENT,
+    vote_id         INT UNSIGNED                    NOT NULL,
     start_at        DATETIME                        NULL,
     end_at          DATETIME                        NULL,
     max_selections  INT UNSIGNED                    NOT NULL    DEFAULT 1,
@@ -540,7 +540,8 @@ CREATE TABLE vote_option (
     vote_count      BIGINT UNSIGNED     NOT NULL    DEFAULT 0,
 
     CONSTRAINT pk_vote_option           PRIMARY KEY (option_id),
-    CONSTRAINT uq_vote_option           UNIQUE KEY (vote_id, title),
+    CONSTRAINT uq_vote_option_title     UNIQUE KEY (vote_id, title),
+    CONSTRAINT uq_vote_option_option    UNIQUE KEY (vote_id, option_id),
     CONSTRAINT fk_vote_option_vote_id   FOREIGN KEY (vote_id)
         REFERENCES vote(vote_id)
             ON UPDATE CASCADE
@@ -554,24 +555,6 @@ CREATE TABLE vote_option (
             ON UPDATE CASCADE
             ON DELETE RESTRICT
 );
-
-DELIMITER $$
-
-CREATE TRIGGER trg_user_vote_after_insert
-AFTER INSERT ON user_vote
-FOR EACH ROW
-BEGIN
-    UPDATE vote_option SET vote_count = vote_count + 1 WHERE option_id = NEW.option_id;
-END$$
-
-CREATE TRIGGER trg_user_vote_after_delete
-AFTER DELETE ON user_vote
-FOR EACH ROW
-BEGIN
-    UPDATE vote_option SET vote_count = GREATEST(vote_count - 1, 0) WHERE option_id = OLD.option_id;
-END$$
-
-DELIMITER ;
 
 /*----------------------------------- VOTE OPTION FILE ------------------------------------*/
 
@@ -595,24 +578,37 @@ CREATE TABLE vote_option_file (
 
 CREATE TABLE user_vote (
     user_id         INT UNSIGNED        NOT NULL,
-    vote_id         INT UNSIGNED        NOT NULL,
     option_id       INT UNSIGNED        NOT NULL,
     created_at      DATETIME            NOT NULL    DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT pk_user_vote             PRIMARY KEY (user_id, vote_id, option_id),
-    CONSTRAINT fk_user_vote_user_id     FOREIGN KEY (user_id)
+    CONSTRAINT pk_user_vote                 PRIMARY KEY (user_id, option_id),
+    CONSTRAINT fk_user_vote_user_id         FOREIGN KEY (user_id)
         REFERENCES user(user_id)
             ON UPDATE CASCADE
             ON DELETE RESTRICT,
-    CONSTRAINT fk_user_vote_vote_id     FOREIGN KEY (vote_id)
-        REFERENCES vote(vote_id)
-            ON UPDATE CASCADE
-            ON DELETE CASCADE,
-    CONSTRAINT fk_user_vote_option_id   FOREIGN KEY (option_id)
+    CONSTRAINT fk_user_vote_option_id     FOREIGN KEY (option_id)
         REFERENCES vote_option(option_id)
             ON UPDATE CASCADE
             ON DELETE CASCADE
 );
+
+DELIMITER $$
+
+CREATE TRIGGER trg_user_vote_after_insert
+AFTER INSERT ON user_vote
+FOR EACH ROW
+BEGIN
+    UPDATE vote_option SET vote_count = vote_count + 1 WHERE option_id = NEW.option_id;
+END$$
+
+CREATE TRIGGER trg_user_vote_after_delete
+AFTER DELETE ON user_vote
+FOR EACH ROW
+BEGIN
+    UPDATE vote_option SET vote_count = GREATEST(vote_count - 1, 0) WHERE option_id = OLD.option_id;
+END$$
+
+DELIMITER ;
 
 /*----------------------------------- LIKE ------------------------------------*/
 
@@ -703,7 +699,6 @@ CREATE TABLE message (
     updated_at          DATETIME                    NOT NULL    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     CONSTRAINT pk_message                       PRIMARY KEY (message_id),
-    CONSTRAINT uq_message_message_type          UNIQUE KEY (message_id, message_type),
     CONSTRAINT fk_message_parent_message_id     FOREIGN KEY (parent_message_id)
         REFERENCES message(message_id)
             ON UPDATE CASCADE
@@ -782,7 +777,7 @@ CREATE TABLE audit_log (
     audit_id        BIGINT UNSIGNED                     NOT NULL    AUTO_INCREMENT,
     table_name      VARCHAR(100)                        NOT NULL,
     action_type     ENUM('INSERT','UPDATE','DELETE')    NOT NULL,
-    record_id       INT UNSIGNED                        NOT NULL,
+    record_id       BIGINT UNSIGNED                     NOT NULL,
     changed_by      INT UNSIGNED                        NOT NULL,
     changed_at      DATETIME                            NOT NULL    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     old_values      JSON                                NULL,

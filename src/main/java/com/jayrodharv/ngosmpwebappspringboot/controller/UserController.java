@@ -7,11 +7,13 @@ import com.jayrodharv.ngosmpwebappspringboot.pagination.PageResult;
 import com.jayrodharv.ngosmpwebappspringboot.service.UserService;
 import java.util.Set;
 import lombok.AllArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
+@Profile("legacy")
 @Controller
 @AllArgsConstructor
 @RequestMapping("/users")

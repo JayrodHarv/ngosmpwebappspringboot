@@ -1,30 +1,20 @@
 DROP PROCEDURE IF EXISTS sp_post_get;
 DELIMITER $$
-CREATE PROCEDURE sp_post_get (
-    IN p_post_id INT
-)
+CREATE PROCEDURE sp_post_get(IN p_id INT UNSIGNED, IN p_draft_owner INT UNSIGNED)
 BEGIN
-    SELECT  p.post_id,
-            p.title,
-            p.slug,
-            p.content,
-            p.is_pinned,
-            p.publish_at,
-            p.expires_at,
-            p.created_at,
-            p.updated_at,
-            pt.post_type_id,
-            pt.name        AS post_type_name,
-            u.user_id      AS created_by,
-            u.display_name AS created_by_name,
-            i.file_path    AS featured_image_path
+    SELECT p.post_id, p.title, p.body, pt.slug AS type_slug, u.display_name,
+           p.revision, p.published_at, p.updated_at, p.created_by,
+           b.x_coord, b.y_coord, b.z_coord, b.date_built,
+           (SELECT GROUP_CONCAT(t.name ORDER BY link.sort_order SEPARATOR ', ')
+            FROM post_tag link JOIN tag t ON t.tag_id = link.tag_id
+            WHERE link.post_id = p.post_id) AS tags
     FROM post p
-    JOIN post_type pt
-        ON pt.post_type_id = p.post_type_id
-    JOIN user u
-        ON u.user_id = p.created_by
-    LEFT JOIN image i
-        ON i.image_id = p.featured_image_id
-    WHERE p.post_id = p_post_id;
+    JOIN post_type pt ON pt.post_type_id = p.post_type_id
+    JOIN user u ON u.user_id = p.created_by
+    LEFT JOIN build b ON b.build_id = p.post_id
+    WHERE p.post_id = p_id AND (
+        (p_draft_owner IS NULL AND p.status = 'PUBLISHED') OR
+        (p.created_by = p_draft_owner AND p.status = 'DRAFT')
+    );
 END$$
 DELIMITER ;

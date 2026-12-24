@@ -1,5 +1,3 @@
-USE smpdb;
-
 /*****************************************************************************
                             GENERATE INITIAL DATA
 *****************************************************************************/
@@ -25,6 +23,7 @@ VALUES (
 
 -- Make this user the system user
 INSERT INTO system_user (user_id) VALUES (1);
+INSERT INTO system_config (system_config_id, system_user_id) VALUES (1, 1);
 
 -- Create system-made roles (can only be modified by system user)
 INSERT INTO role (
@@ -93,8 +92,10 @@ VALUES
     /* Tags */
     ('TAG_VIEW', 'View tags'),
     ('TAG_CREATE', 'Create new tags'),
-    ('TAG_EDIT', 'Edit existing tags'),
-    ('TAG_DELETE', 'Delete tags'),
+    ('TAG_EDIT_OWN', 'Edit own tags'),
+    ('TAG_EDIT_ALL', 'Edit all tags'),
+    ('TAG_DELETE_OWN', 'Delete own tags'),
+    ('TAG_DELETE_ALL', 'Delete all tags'),
 
     /* Votes */
     ('VOTE_VIEW', 'View votes'),
@@ -161,10 +162,13 @@ WHERE name IN (
     'POST_DELETE_OWN'
 );
 
-INSERT INTO post_type (name, description)
+INSERT INTO post_type (name, slug, description, is_system, created_by)
 VALUES
-    ('ANNOUNCEMENT', 'Important announcements'),
-    ('NEWS', 'Server news and updates'),
-    ('LORE', 'In-universe lore'),
-    ('HISTORY', 'Historical records and timelines'),
-    ('GUIDE', 'Player guides and tutorials');
+    ('ANNOUNCEMENT', 'announcement', 'Important announcements', 1, 1),
+    ('NEWS', 'news', 'Server news and updates', 1, 1),
+    ('LORE', 'lore', 'In-universe lore', 1, 1),
+    ('HISTORY', 'history', 'Historical records and timelines', 1, 1),
+    ('GUIDE', 'guide', 'Player guides and tutorials', 1, 1),
+    ('DISCUSSION', 'discussion', 'Community discussion', 1, 1),
+    ('BUILD', 'build', 'World builds', 1, 1),
+    ('VOTE', 'vote', 'Community votes', 1, 1);

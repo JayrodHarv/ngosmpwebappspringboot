@@ -12,11 +12,13 @@ import com.jayrodharv.ngosmpwebappspringboot.model.Permission;
 public class CustomUserDetails extends User {
 
     private final Integer userId;
+    private final String displayName;
     private final Set<Permission> permissions;
     private final Set<RoleDTO> roles;
 
     public CustomUserDetails(
         String username,
+        String displayName,
         String password,
         Collection<? extends GrantedAuthority> authorities,
         Integer userId,
@@ -25,8 +27,13 @@ public class CustomUserDetails extends User {
     ) {
         super(username, password, authorities);
         this.userId = userId;
+        this.displayName = displayName;
         this.permissions = permissions;
         this.roles = roles;
+    }
+
+    public String getDisplayName() {
+        return displayName;
     }
 
     public Integer getUserId() {
