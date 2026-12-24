@@ -1,0 +1,46 @@
+<section th:fragment="ballot" id="ballot" th:with="window=${ballot.window}, active=${window.phase == 'active'}, canCast=${active and #authorization.expression('hasAuthority(''VOTE_CAST'')')}">
+    <div class="split"><h2 th:text="${ballot.results ? 'Vote results' : (active ? 'Cast your vote' : 'Upcoming vote')}"></h2>
+        <span class="badge" th:text="${window.phase}"></span></div>
+    <p>Round [[${window.round}]] · [[${ballot.voters}]] [[${ballot.voters == 1 ? 'voter' : 'voters'}]]
+        <span th:if="${window.phase == 'pending'}"> · Opens <time class="utc" th:text="${window.start}"></time></span>
+        <span th:if="${window.end != null}"> · [[${window.phase == 'concluded' ? 'Closed' : 'Closes'}]] <time class="utc" th:text="${window.end}"></time></span>
+    </p>
+    <p th:if="${active and !ballot.voted}">Results appear after you vote or when voting closes.</p>
+    <p th:if="${ballot.results and window.limit > 1}">Percentages show the share of voters who chose each option.</p>
+    <p th:if="${active}" sec:authorize="isAnonymous()"><a href="/auth/login">Sign in to vote</a></p>
+    <form id="cast-vote" method="post" th:action="|/votes/${post.id}/cast|" th:attr="data-limit=${window.limit}">
+        <input type="hidden" name="round" th:value="${window.round}">
+        <p th:if="${canCast}" th:text="${window.limit == 1 ? 'Choose one option.' : 'Choose up to ' + window.limit + ' options.'}"></p>
+        <div class="poll-choice" th:each="option : ${ballot.options}" th:classappend="${option.selected} ? 'chosen'">
+            <label>
+                <input th:if="${canCast}" th:type="${window.limit == 1 ? 'radio' : 'checkbox'}" name="option" th:value="${option.id}" th:checked="${option.selected}">
+                <span><b th:text="${option.title}"></b><small th:if="${option.selected}"> · Your choice</small>
+                    <span class="option-copy" th:text="${option.description}"></span></span>
+            </label>
+            <div class="option-images" th:unless="${option.images.isEmpty()}">
+                <a th:each="image : ${option.images}" th:href="|/media/${post.id}/${image}|" target="_blank" rel="noopener">
+                    <img loading="lazy" th:src="|/media/${post.id}/${image}|" th:alt="${option.title}">
+                </a>
+            </div>
+            <div class="result-bar" th:if="${ballot.results}" th:with="percent=${ballot.voters == 0 ? 0 : #numbers.formatDecimal(option.count * 100.0 / ballot.voters,1,0)}">
+                <progress th:value="${option.count}" th:max="${ballot.voters > 0 ? ballot.voters : 1}" th:attr="aria-label=${option.title}"></progress>
+                <b>[[${option.count}]] · [[${percent}]]%</b>
+            </div>
+        </div>
+        <p class="danger" role="alert" id="ballot-error" hidden></p>
+        <button class="btn green" th:if="${canCast}" th:text="${ballot.voted ? 'Update vote' : 'Cast vote'}"></button>
+    </form>
+    <form th:if="${canCast and ballot.voted}" method="post" th:action="|/votes/${post.id}/retract|">
+        <input type="hidden" name="round" th:value="${window.round}"><button class="btn">Withdraw vote</button>
+    </form>
+    <details th:if="${managePoll and window.phase != 'pending'}">
+        <summary th:text="${active ? 'Close voting early' : 'Restart vote'}"></summary>
+        <form method="post" th:action="${'/votes/' + post.id + (active ? '/close' : '/restart')}">
+            <input type="hidden" name="round" th:value="${window.round}">
+            <p th:if="${active}">Stop accepting votes and publish the results now?</p>
+            <label th:unless="${active}"><input type="checkbox" name="confirm" value="true" required>
+                Clear every previous ballot and start a new round immediately, with no end date. This cannot be undone.</label>
+            <button class="btn danger" th:text="${active ? 'Confirm close' : 'Clear results and restart'}"></button>
+        </form>
+    </details>
+</section>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
+<head><title>Edit post</title></head>
+<body>
+<main layout:fragment="content" class="wrap published-editor">
+    <div class="split heading">
+        <h1>Edit post</h1>
+        <a th:href="|/posts/${post.id}|">Back to post</a>
+    </div>
+    <form class="panel padded" th:object="${form}" method="post" th:action="|/posts/${post.id}/update|">
+        <input type="hidden" name="revision" th:value="${revision}">
+        <p class="notice danger" th:if="${conflict}" role="alert">This post changed in another tab. Your edits are below.
+            Copy them before <a th:href="|/posts/${post.id}/update|">opening the latest version</a>.</p>
+        <p th:unless="${conflict}">Your post stays public while you edit. Save changes to update it for everyone.</p>
+        <th:block th:replace="~{fragments/post-fields :: story}"></th:block>
+        <th:block th:replace="~{fragments/post-fields :: details(${post.type})}"></th:block>
+        <div class="actions">
+            <a class="btn" th:href="|/posts/${post.id}|">Cancel</a>
+            <button class="btn green" th:unless="${conflict}">Save changes</button>
+        </div>
+    </form>
+</main>
+</body>
+</html>

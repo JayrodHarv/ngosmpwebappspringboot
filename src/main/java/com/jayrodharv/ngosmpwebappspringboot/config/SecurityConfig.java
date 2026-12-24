@@ -41,13 +41,15 @@ public class SecurityConfig {
     // ── HTTP Security ─────────────────────────────────────────────────────────
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http,
+    public SecurityFilterChain filterChain(HttpSecurity http, UserService users,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) throws Exception {
         var paths = PathPatternRequestMatcher.withDefaults();
         var api = new org.springframework.security.web.util.matcher.OrRequestMatcher(
                 paths.matcher("/api/**"), paths.matcher("/posts/{id}/media/**"));
         var login = new LoginUrlAuthenticationEntryPoint("/auth/login");
         http
+            .addFilterBefore(new AccessRefreshFilter(users),
+                    org.springframework.security.web.authentication.AnonymousAuthenticationFilter.class)
             .exceptionHandling(handler -> handler
                 .authenticationEntryPoint((request, response, ex) -> {
                     if (api.matches(request)) {
@@ -68,16 +70,17 @@ public class SecurityConfig {
                 // Public pages
                 .requestMatchers("/", "/feed", "/media/**", "/auth/**", "/css/**", "/js/**", "/images/**",
                                  "/error").permitAll()
-                .requestMatchers(HttpMethod.GET, "/posts/{id:[0-9]+}").permitAll()
+                .requestMatchers(HttpMethod.GET, "/posts/{id:[0-9]+}",
+                                 "/players/{id:[0-9]+}", "/players/{id:[0-9]+}/avatar").permitAll()
                 .requestMatchers("/builds").permitAll()
                 .requestMatchers("/builds/new", "/builds/*/edit",
                                  "/builds/*/images/**").authenticated()
 
                 // Vote listing is public; details/voting requires login
                 .requestMatchers("/votes").permitAll()
-                .requestMatchers("/votes/*", "/votes/*/vote").authenticated()
-                // Admin-only sections
-                .requestMatchers("/admin/**", "/roles/**", "/users/**").hasRole("Admin")
+                .requestMatchers("/votes/**").authenticated()
+                .requestMatchers("/admin", "/admin/**").hasAuthority("ADMIN_DASHBOARD")
+                .requestMatchers("/roles/**", "/users/**").denyAll()
                 // Everything else requires authentication
                 .anyRequest().authenticated()
             )

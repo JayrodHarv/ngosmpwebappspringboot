@@ -2,7 +2,9 @@ DROP PROCEDURE IF EXISTS sp_post_get;
 DELIMITER $$
 CREATE PROCEDURE sp_post_get(IN p_id INT UNSIGNED, IN p_draft_owner INT UNSIGNED)
 BEGIN
-    SELECT p.post_id, p.title, p.body, pt.slug AS type_slug, u.display_name,
+    SELECT p.post_id, p.title, p.body, pt.slug AS type_slug, u.display_name, u.pfp_image_id,
+           (SELECT COUNT(*) FROM post_comment pc JOIN message m USING (message_id)
+            WHERE pc.post_id=p.post_id AND m.message_type='COMMENT') AS comment_count,
            p.revision, p.published_at, p.updated_at, p.created_by,
            b.x_coord, b.y_coord, b.z_coord, b.date_built,
            (SELECT GROUP_CONCAT(t.name ORDER BY link.sort_order SEPARATOR ', ')

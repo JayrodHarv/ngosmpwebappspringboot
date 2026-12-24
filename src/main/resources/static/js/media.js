@@ -8,7 +8,7 @@ function setupEditor(editor) {
     const progress = editor.querySelector('.progress');
     const failures = editor.querySelector('.failures');
     const drop = editor.querySelector('.drop');
-    const picker = drop.querySelector('input');
+    const picker = drop?.querySelector('input');
     const csrf = document.querySelector('meta[name=_csrf]').content;
     const header = document.querySelector('meta[name=_csrf_header]').content;
     const buttons = editor.closest('form')?.querySelectorAll('[type=submit]') || [];
@@ -17,7 +17,7 @@ function setupEditor(editor) {
     function setBusy(value) {
         busy = value;
         editor.setAttribute('aria-busy', String(value));
-        picker.disabled = value;
+        if (picker) picker.disabled = value;
         for (const button of buttons) button.disabled = value;
         queue.inert = value;
     }
@@ -37,6 +37,7 @@ function setupEditor(editor) {
     }
 
     function render(files) {
+        editor.dispatchEvent(new CustomEvent('media-list', {bubbles:true, detail:files}));
         queue.replaceChildren();
         editor.querySelector('.total').textContent = files.length;
         files.forEach((file, index) => {
@@ -108,6 +109,7 @@ function setupEditor(editor) {
         }
     }
     render([...queue.children].map(el => ({...el.dataset})));
+    if (!picker) return;
     picker.onchange = () => { upload([...picker.files]); picker.value = ''; };
     drop.onkeydown = e => { if (['Enter', ' '].includes(e.key)) { e.preventDefault(); picker.click(); } };
     drop.ondragover = e => { e.preventDefault(); drop.classList.add('hover'); };

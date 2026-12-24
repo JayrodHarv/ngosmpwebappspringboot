@@ -46,7 +46,19 @@ public class UserService implements UserDetailsService {
             throw new LockedException("Account is not active");
         }
 
-        Integer userId = user.userId();
+        return principal(user.userId(), email, user.displayName(), user.passwordHash());
+    }
+
+    /** Refresh by immutable account ID, without retrieving a password hash. */
+    public CustomUserDetails refresh(CustomUserDetails user) {
+        String name = userDao.activeName(user.getUserId());
+        if (name == null) throw new LockedException("Account unavailable");
+        var current = principal(user.getUserId(), user.getUsername(), name, "");
+        current.eraseCredentials();
+        return current;
+    }
+
+    private CustomUserDetails principal(int userId, String email, String displayName, String passwordHash) {
 
         // ── LOAD PERMISSIONS (SPRING SECURITY AUTHORITY SOURCE)
         Set<Permission> permissions = userDao.getUserPermissions(userId)
@@ -65,8 +77,8 @@ public class UserService implements UserDetailsService {
 
         return new CustomUserDetails(
             email,
-            user.displayName(),
-            user.passwordHash(),
+            displayName,
+            passwordHash,
             authorities,
             userId,
             permissions,

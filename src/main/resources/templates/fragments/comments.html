@@ -1,0 +1,67 @@
+<section th:fragment="thread" id="comments" class="panel padded" aria-labelledby="comments-title"
+         th:with="discussion=${post.type == 'discussion'}, endpoint=@{/posts/{id}/comments(id=${post.id})}">
+    <h2 id="comments-title">
+        <span th:text="${discussion ? 'Discussion' : 'Comments'}"></span>
+        <span class="thread-count" th:text="${post.commentCount}"></span>
+    </h2>
+    <p th:if="${commentError}" class="notice danger" role="alert" th:text="${commentError}"></p>
+    <form sec:authorize="hasAuthority('COMMENT_CREATE')" method="post" th:action="${endpoint}" class="composer">
+        <label for="comment-body" th:text="${discussion ? 'Join the discussion' : 'Add a comment'}"></label>
+        <textarea name="body" id="comment-body" required maxlength="2000" rows="3"
+                  th:placeholder="${discussion ? 'What do you think?' : 'Write a comment…'}"></textarea>
+        <div class="split">
+            <small>2,000 characters max</small>
+            <button class="btn green" th:text="${discussion ? 'Post reply' : 'Post comment'}"></button>
+        </div>
+    </form>
+    <p sec:authorize="isAnonymous()"><a href="/auth/login">Sign in to comment</a> or reply.</p>
+    <p th:if="${comments.items.isEmpty()}">No comments yet. Be the first to respond.</p>
+    <article th:each="item : ${comments.items}" class="comment" th:id="|comment-${item.id}|">
+        <div class="byline">
+            <a th:replace="~{fragments/player :: author(${item})}"></a>
+            <span class="badge" th:if="${item.ownerId == post.ownerId}">Author</span>
+            <time th:text="${#temporals.format(item.created, 'MMM d, yyyy · HH:mm')}"></time>
+            <span th:if="${item.edited}">Edited</span>
+        </div>
+        <blockquote th:if="${item.parentAuthor != null}">
+            Replying to <b th:text="${item.parentAuthor}"></b>
+            <div th:text="${item.excerpt}"></div>
+        </blockquote>
+        <p class="comment-text" th:text="${item.body}"></p>
+        <div class="comment-actions" th:if="${viewer != null}">
+            <details sec:authorize="hasAuthority('COMMENT_CREATE')" th:name="|actions-${item.id}|">
+                <summary>Reply</summary>
+                <form method="post" th:action="${endpoint}">
+                    <input type="hidden" name="parentId" th:value="${item.id}">
+                    <label th:for="|reply-${item.id}|" th:text="|Reply to ${item.author}|"></label>
+                    <textarea th:id="|reply-${item.id}|" name="body" required maxlength="2000" rows="2"></textarea>
+                    <button class="btn green">Post reply</button>
+                </form>
+            </details>
+            <th:block th:if="${viewer.id == item.ownerId}">
+                <details sec:authorize="hasAuthority('COMMENT_EDIT_OWN')" th:name="|actions-${item.id}|">
+                    <summary>Edit</summary>
+                    <form method="post" th:action="|${endpoint}/${item.id}/edit|">
+                        <input type="hidden" name="page" th:value="${comments.number}">
+                        <label th:for="|edit-${item.id}|">Edit comment</label>
+                        <textarea th:id="|edit-${item.id}|" name="body" required maxlength="2000" rows="3" th:text="${item.body}"></textarea>
+                        <button class="btn green">Save changes</button>
+                    </form>
+                </details>
+                <details sec:authorize="hasAuthority('COMMENT_DELETE_OWN')" th:name="|actions-${item.id}|">
+                    <summary class="danger">Delete</summary>
+                    <form method="post" th:action="|${endpoint}/${item.id}/delete|">
+                        <input type="hidden" name="page" th:value="${comments.number}">
+                        <p>Delete this comment permanently? Replies will remain.</p>
+                        <button class="btn danger">Delete comment</button>
+                    </form>
+                </details>
+            </th:block>
+        </div>
+    </article>
+    <nav class="split" aria-label="Comment pages" th:if="${comments.pages > 1}">
+        <a th:if="${comments.number > 1}" th:href="|?commentPage=${comments.number - 1}#comments|">Newer</a>
+        <span th:text="|${comments.number} of ${comments.pages}|"></span>
+        <a th:if="${comments.number < comments.pages}" th:href="|?commentPage=${comments.number + 1}#comments|">Older</a>
+    </nav>
+</section>

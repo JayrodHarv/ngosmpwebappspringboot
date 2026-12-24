@@ -69,6 +69,12 @@ public enum Permission {
     POST_PUBLISH_NEWS,
     POST_PUBLISH_ANNOUNCEMENT,
 
+    // Comments and staff tools
+    COMMENT_CREATE,
+    COMMENT_EDIT_OWN,
+    COMMENT_DELETE_OWN,
+    ADMIN_DASHBOARD,
+
     // Audit logs
     AUDIT_VIEW
 }

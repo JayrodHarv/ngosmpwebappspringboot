@@ -1,5 +1,6 @@
 <section th:fragment="editor(id)" class="media-editor" th:attr="data-post=${id}">
-    <div class="upload-grid">
+    <p sec:authorize="!hasAuthority('IMAGE_CREATE')">Your account cannot upload media.</p>
+    <div class="upload-grid" sec:authorize="hasAuthority('IMAGE_CREATE')">
         <label class="drop" tabindex="0">
             <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#upload"></use></svg><b>Drag &amp; drop files here</b> or <span class="btn green">Choose Files</span>
             <small>JPG, PNG, WebP · MP4, MOV or WebM · 50 MB per file</small>

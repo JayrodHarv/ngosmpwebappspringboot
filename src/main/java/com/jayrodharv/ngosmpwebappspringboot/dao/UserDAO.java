@@ -25,6 +25,13 @@ public class UserDAO {
 
     private final JdbcTemplate jdbc;
 
+    public String activeName(int id) {
+        return jdbc.queryForList("""
+                SELECT display_name FROM user WHERE user_id=? AND status='ACTIVE'
+                AND user_id NOT IN (SELECT user_id FROM system_user)
+                """, String.class, id).stream().findFirst().orElse(null);
+    }
+
     public Integer registerUser(
         String email,
         String displayName,

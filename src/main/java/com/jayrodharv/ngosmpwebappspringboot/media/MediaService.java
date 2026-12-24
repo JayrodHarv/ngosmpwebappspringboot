@@ -51,7 +51,10 @@ public class MediaService {
     }
 
     private void requireOwner(long post, int owner, boolean lock) {
-        String sql = "SELECT post_id FROM post WHERE post_id=? AND created_by=? AND status IN ('DRAFT','PUBLISHED')";
+        String sql = """
+                SELECT p.post_id FROM post p WHERE p.post_id=? AND p.created_by=? AND (p.status='DRAFT'
+                    OR (p.status='PUBLISHED' AND NOT EXISTS (SELECT 1 FROM vote WHERE vote_id=p.post_id)))
+                """;
         if (jdbc.queryForList(sql + (lock ? " FOR UPDATE" : ""), Long.class, post, owner).isEmpty()) {
             throw new ResponseStatusException(NOT_FOUND);
         }
@@ -85,6 +88,33 @@ public class MediaService {
         requireOwner(post, owner, true);
         var existing = items(post);
         if (existing.size() >= 20) throw new ResponseStatusException(CONFLICT);
+        long id = store(owner, staging, info, hash, size);
+        if (existing.stream().anyMatch(item -> item.id() == id)) throw new ResponseStatusException(CONFLICT);
+        jdbc.update("INSERT INTO post_file(post_id,file_id,role,sort_order,created_by) VALUES(?,?,?,?,?)",
+                post, id, existing.isEmpty() ? "COVER" : "GALLERY", existing.size(), owner);
+        log.info("Attached media postId={} fileId={} userId={}", post, id, owner);
+        return items(post);
+    }
+
+    /** Store a normalized portrait in the same content-addressed library as post files. */
+    @Transactional
+    public long storePortrait(int owner, byte[] png) {
+        try {
+            Files.createDirectories(root);
+            Path staging = Files.createTempFile(root, "portrait-", ".part");
+            try {
+                Files.write(staging, png);
+                String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(png));
+                return store(owner, staging, new MediaProbe("image/png", "png", 256, 256, 0), hash, png.length);
+            } finally {
+                Files.deleteIfExists(staging);
+            }
+        } catch (IOException | NoSuchAlgorithmException failure) {
+            throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Cannot store portrait", failure);
+        }
+    }
+
+    private long store(int owner, Path staging, MediaProbe info, String hash, long size) {
         String path = hash + "." + info.extension();
         // Shared files never disclose the name supplied by a different uploader.
         jdbc.update("""
@@ -93,7 +123,6 @@ public class MediaService {
                 """, (info.video() ? "Video-" : "Image-") + path.substring(0, 8) + "." + info.extension(),
                 info.video() ? "VIDEO" : "IMAGE", hash, path, info.extension(), info.mime(), size, owner);
         long id = jdbc.queryForObject("SELECT file_id FROM file WHERE hash=? FOR UPDATE", Long.class, hash);
-        if (existing.stream().anyMatch(item -> item.id() == id)) throw new ResponseStatusException(CONFLICT);
         if (info.video()) {
             jdbc.update("""
                     INSERT INTO video(video_id,width_px,height_px,duration_seconds) VALUES (?,?,?,?)
@@ -104,16 +133,13 @@ public class MediaService {
                     INSERT INTO image(image_id,width_px,height_px) VALUES (?,?,?) ON DUPLICATE KEY UPDATE image_id=image_id
                     """, id, info.width(), info.height());
         }
-        jdbc.update("INSERT INTO post_file(post_id,file_id,role,sort_order,created_by) VALUES(?,?,?,?,?)",
-                post, id, existing.isEmpty() ? "COVER" : "GALLERY", existing.size(), owner);
         try {
             Path destination = root.resolve(path);
             if (!Files.exists(destination)) Files.move(staging, destination, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException failure) {
             throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Unable to store media", failure);
         }
-        log.info("Attached media postId={} fileId={} userId={}", post, id, owner);
-        return items(post);
+        return id;
     }
 
     private List<Attachment> items(long post) {
@@ -128,7 +154,13 @@ public class MediaService {
         if (from < 0) throw new ResponseStatusException(NOT_FOUND);
         ids.remove(from);
         switch (action) {
-            case "remove" -> jdbc.update("DELETE FROM post_file WHERE post_id=? AND file_id=?", post, file);
+            case "remove" -> {
+                jdbc.update("""
+                        DELETE f FROM vote_option_file f JOIN vote_option o USING(option_id)
+                        WHERE o.vote_id=? AND f.file_id=?
+                        """, post, file);
+                jdbc.update("DELETE FROM post_file WHERE post_id=? AND file_id=?", post, file);
+            }
             case "cover" -> ids.add(0, file);
             case "left" -> ids.add(Math.max(0, from - 1), file);
             case "right" -> ids.add(Math.min(ids.size(), from + 1), file);
@@ -145,14 +177,24 @@ public class MediaService {
 
     public record Download(FileSystemResource resource, String mime) {}
 
+    public Download portrait(int player) {
+        return jdbc.query("""
+                SELECT f.path, f.mime_type FROM user u JOIN file f ON u.pfp_image_id=f.file_id
+                WHERE u.user_id=? AND u.status='ACTIVE' AND f.mime_type IN ('image/png','image/jpeg','image/webp')
+                  AND NOT EXISTS (SELECT 1 FROM system_user WHERE user_id=u.user_id)
+                """, this::download, player).stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    }
+
     public Download file(long post, long id, Integer user) {
         return jdbc.query("""
                 SELECT f.path, f.mime_type FROM file f JOIN post_file pf USING(file_id) JOIN post p USING(post_id)
                 WHERE pf.post_id=? AND pf.file_id=? AND (p.status='PUBLISHED' OR (p.status='DRAFT' AND p.created_by=?))
-                """, (rs, row) -> {
-            Path path = root.resolve(rs.getString(1)).normalize();
-            if (!path.startsWith(root) || !Files.isRegularFile(path)) throw new ResponseStatusException(NOT_FOUND);
-            return new Download(new FileSystemResource(path), rs.getString(2));
-        }, post, id, user).stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+                """, this::download, post, id, user).stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    }
+
+    private Download download(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+        Path path = root.resolve(rs.getString(1)).normalize();
+        if (!path.startsWith(root) || !Files.isRegularFile(path)) throw new ResponseStatusException(NOT_FOUND);
+        return new Download(new FileSystemResource(path), rs.getString(2));
     }
 }

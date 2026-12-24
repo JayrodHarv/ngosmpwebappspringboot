@@ -12,8 +12,20 @@
         <h3><a th:href="${url}" th:text="${post.title.isBlank() ? 'Untitled draft' : post.title}"></a></h3>
         <p class="excerpt" th:text="${post.body}"></p>
         <div class="tags"><span th:each="label : ${post.labels()}" th:text="${label}"></span></div>
-        <div class="byline"><span class="avatar" th:attr="data-player=${post.author}"></span><b th:text="${post.author}"></b> ·
+        <div class="byline"><a th:replace="~{fragments/player :: author(${post})}"></a> ·
             <time th:text="${#temporals.format(drafts ? post.updatedAt : post.publishedAt, 'MMM d, yyyy')}"></time>
+            <a th:unless="${drafts}" class="comment-link" th:href="${url + '#comments'}">
+                <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#messages-square"></use></svg>
+                <span th:text="${post.commentCount + (post.commentCount == 1 ? ' comment' : ' comments')}"></span>
+            </a>
         </div>
+        <details class="remove-post" th:if="${drafts}" sec:authorize="hasAuthority('POST_DELETE_OWN')">
+            <summary class="danger">Delete draft</summary>
+            <form method="post" th:action="|/posts/${post.id}/discard|">
+                <input type="hidden" name="revision" th:value="${post.revision}">
+                <p>Remove this draft and its attachments from My drafts?</p>
+                <button class="btn destructive">Confirm deletion</button>
+            </form>
+        </details>
     </div>
 </article>

@@ -17,7 +17,14 @@ import org.springframework.web.multipart.MultipartFile;
 public class MediaController {
     private final MediaService media;
 
-    @PreAuthorize("hasAuthority('POST_EDIT_OWN')")
+    @GetMapping("/players/{id:[0-9]+}/avatar")
+    public ResponseEntity<Resource> avatar(@PathVariable int id) {
+        var file = media.portrait(id);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.parseMediaType(file.mime())).body(file.resource());
+    }
+
+    @PreAuthorize("hasAuthority('POST_EDIT_OWN') and hasAuthority('IMAGE_CREATE')")
     @PostMapping(value = "/posts/{postId}/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public List<Attachment> add(@PathVariable long postId, @RequestPart("file") MultipartFile file,
                                 @AuthenticationPrincipal CustomUserDetails user) {

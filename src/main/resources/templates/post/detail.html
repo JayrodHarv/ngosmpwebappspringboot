@@ -6,11 +6,27 @@
 <main layout:fragment="content" class="wrap ">
     <div class="split heading"><a href="/feed"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-left"></use></svg> Back to Feed</a><button type="button" class="btn share"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#share-2"></use></svg> Copy link</button></div>
     <div class="columns">
+        <div>
         <article class="panel story">
             <span class="badge" th:attr="data-kind=${post.type}" th:text="${post.type}"></span>
             <h1 th:text="${post.title}"></h1>
-            <div class="byline"><span class="avatar" th:attr="data-player=${post.author}"></span><b th:text="${post.author}"></b> · <span th:text="${#temporals.format(post.publishedAt, 'MMM d, yyyy · HH:mm')}"></span></div>
+            <div class="byline"><a th:replace="~{fragments/player :: author(${post})}"></a> · <span th:text="${#temporals.format(post.publishedAt, 'MMM d, yyyy · HH:mm')}"></span></div>
+            <div class="post-actions" th:if="${canManage or canRemove}">
+                <a class="btn" th:if="${canManage}" th:href="|/posts/${post.id}/update|">Edit post</a>
+                <a href="#manage" class="btn" sec:authorize="hasAuthority('POST_EDIT_OWN')" th:if="${canManage}"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#images"></use></svg> Manage media</a>
+                <details class="remove-post" th:if="${canRemove}" th:with="own=${viewer.id == post.ownerId}">
+                    <summary class="btn danger" th:text="${own ? 'Delete post' : 'Remove post'}"></summary>
+                    <form method="post" th:action="|/posts/${post.id}/delete|">
+                        <input type="hidden" name="revision" th:value="${post.revision}">
+                        <p>This will hide this post, its comments and attachments from everyone. You cannot undo this here.</p>
+                        <button class="btn destructive" th:text="${own ? 'Confirm deletion' : 'Confirm removal'}"></button>
+                    </form>
+                </details>
+            </div>
             <p class="prose" th:text="${post.body}"></p>
+            <th:block th:if="${ballot != null}">
+                <section th:replace="~{poll/ballot :: ballot}"></section>
+            </th:block>
             <div class="gallery" th:unless="${attachments.isEmpty()}">
                 <figure th:each="file : ${attachments}" th:with="src=@{/media/{id}/{file}(id=${post.id},file=${file.id})}">
                     <a th:if="${#strings.startsWith(file.mime,'image/')}" th:href="${src}" target="_blank" rel="noopener">
@@ -20,12 +36,15 @@
                 </figure>
             </div>
         </article>
+        <section th:replace="~{fragments/comments :: thread}"></section>
+        </div>
         <aside><section class="panel"><h3>About this post</h3>
+            <a href="#comments" th:text="${post.commentCount + (post.commentCount == 1 ? ' comment' : ' comments')}"></a>
             <p>By <b th:text="${post.author}"></b></p><p th:text="${attachments.size() + ' attachments'}"></p>
             <p th:if="${post.dateBuilt}" th:text="${'Built ' + post.dateBuilt}"></p>
             <p th:if="${post.x != null or post.y != null or post.z != null}">X: [[${post.x}]] · Y: [[${post.y}]] · Z: [[${post.z}]]</p>
             <div class="tags"><a th:each="label : ${post.labels()}" th:href="@{/feed(q=${label})}" th:text="${label}"></a></div>
-            <a href="#manage" class="btn" sec:authorize="hasAuthority('POST_EDIT_OWN')" th:if="${canManage}"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#images"></use></svg> Manage media</a>
+
         </section></aside>
     </div>
     <section id="manage" class="panel padded" th:if="${canManage}"><h2>Manage media</h2>

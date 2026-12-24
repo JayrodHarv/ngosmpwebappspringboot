@@ -1,14 +1,25 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="_csrf" th:content="${_csrf?.token}">
     <meta name="_csrf_header" th:content="${_csrf?.headerName}">
     <title layout:title-pattern="$CONTENT_TITLE · No Go Outside">No Go Outside</title>
-    <link rel="icon" href="/images/mark.png">
+    <link rel="icon" type="image/png" sizes="64x64" href="/images/NoGoOutsideWebsiteIcon.png">
+    <script>
+        try {
+            if (localStorage.getItem('ngo-theme') === 'light') document.documentElement.dataset.theme = 'light';
+        } catch { /* Private browsing may block storage. */ }
+        // Pick one world screenshot before CSS loads; keep it stable while reading.
+        const sceneNumber = 1 + Math.floor(Math.random() * 12);
+        document.documentElement.style.setProperty('--world-scene', `url('/images/world/${sceneNumber}.webp')`);
+    </script>
     <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/profile.css">
     <script src="/js/portal.js" defer></script>
+    <link rel="stylesheet" href="/css/polls.css">
+    <script src="/js/polls.js" defer></script>
     <script src="/js/media.js" defer></script>
 </head>
 <body>

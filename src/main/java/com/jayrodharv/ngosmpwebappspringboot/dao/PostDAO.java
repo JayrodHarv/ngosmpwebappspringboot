@@ -16,7 +16,8 @@ public class PostDAO {
     private final JdbcTemplate jdbc;
     private static final RowMapper<PostView> POST = (rs, row) -> new PostView(
             rs.getLong("post_id"), rs.getString("title"), rs.getString("body"),
-            rs.getString("type_slug"), rs.getString("display_name"), rs.getLong("revision"),
+            rs.getString("type_slug"), rs.getString("display_name"),
+            rs.getObject("pfp_image_id", Long.class), rs.getLong("comment_count"), rs.getLong("revision"),
             rs.getObject("published_at", java.time.LocalDateTime.class),
             rs.getObject("updated_at", java.time.LocalDateTime.class),
             rs.getInt("created_by"), rs.getString("tags"), rs.getObject("x_coord", Integer.class),
@@ -41,6 +42,25 @@ public class PostDAO {
 
     public List<PostView> list(Integer draftOwner, int limit, long offset, String type, String search, String sort) {
         return jdbc.query("CALL sp_post_list(?, ?, ?, ?, ?, ?)", POST, draftOwner, limit, offset, type, search, sort);
+    }
+
+    public boolean updatePublished(int author, long id, long revision, PostForm form) {
+        return jdbc.update("""
+                UPDATE post SET title=?, body=?, updated_by=?, revision=revision+1
+                WHERE post_id=? AND created_by=? AND status='PUBLISHED' AND revision=?
+                """, form.title(), form.body(), author, id, author, revision) == 1;
+    }
+
+    public boolean archive(int actor, long id, long revision, boolean draft) {
+        return Integer.valueOf(1).equals(jdbc.queryForObject("CALL sp_post_delete(?,?,?,?)",
+                Integer.class, actor, id, revision, draft));
+    }
+
+    public void recordRemoval(int actor, long id, boolean draft) {
+        jdbc.update("""
+                INSERT INTO audit_log(table_name, action_type, record_id, changed_by, old_values, new_values)
+                VALUES ('post','UPDATE',?,?,JSON_OBJECT('status',?),JSON_OBJECT('status','ARCHIVED','event',?))
+                """, id, actor, draft ? "DRAFT" : "PUBLISHED", draft ? "Discarded draft" : "Removed post");
     }
 
     public void writeDetails(long id, int author, String type, PostForm form) {

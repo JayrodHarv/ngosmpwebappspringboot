@@ -1,0 +1,39 @@
+<nav th:fragment="nav(section)" class="staff-nav" aria-label="Administration">
+    <strong>Administration</strong>
+    <a href="/admin" th:classappend="${section == 'dashboard'} ? 'current'">Overview</a>
+    <a href="/admin/users" sec:authorize="hasAuthority('USER_LIST_VIEW')" th:classappend="${section.startsWith('user')} ? 'current'">Players</a>
+    <a href="/admin/roles" sec:authorize="hasAuthority('ROLE_VIEW')" th:classappend="${section.startsWith('role')} ? 'current'">Roles</a>
+</nav>
+
+<form th:fragment="roleForm(item)" class="role-form" method="post" th:action="${item == null ? '/admin/roles' : '/admin/roles/' + item.id}">
+    <label>Name<input required name="name" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9 _\-]{0,49}" th:value="${item?.name}"></label>
+    <label>Description<input name="description" maxlength="255" th:value="${item?.description}"></label>
+    <label>Color<input name="color" type="color" th:value="${item?.color ?: '#478d55'}"></label>
+    <button class="btn green" th:text="${item == null ? 'Create role' : 'Save role'}"></button>
+</form>
+
+<section th:fragment="permissions(person, endpoint)" class="panel padded" sec:authorize="hasAuthority('PERMISSION_VIEW')">
+    <h2>Permissions</h2>
+    <p th:if="${person}">Inherit combines all roles. Grant or Deny overrides those roles for this player only.</p>
+    <p th:unless="${person}">Changes apply to every member of this role. Individual overrides take priority.</p>
+    <label>Find a permission<input id="rule-search" type="search" placeholder="Search by name or description"></label>
+    <div class="staff-row rule" th:each="rule : ${rules}">
+        <div><b th:text="${rule.name}"></b><p th:text="${rule.description}"></p>
+            <small th:if="${person}" th:text="${(rule.inherited ? 'From roles: Yes' : 'From roles: No') + ' · ' + rule.effect}"></small>
+        </div>
+        <span class="result" th:classappend="${rule.allowed} ? 'allowed'" th:text="${rule.allowed ? 'Allowed' : 'Not allowed'}"></span>
+        <form class="row" method="post" th:action="${endpoint}" th:if="${editable and delegable.contains(rule.name)}" sec:authorize="hasAuthority('PERMISSION_ASSIGN')">
+            <input type="hidden" name="permission" th:value="${rule.name}">
+            <th:block th:if="${person}">
+                <select name="effect" th:attr="aria-label=|Override ${rule.name}|">
+                    <option value="INHERIT" th:selected="${rule.effect == 'INHERIT'}">Inherit</option>
+                    <option value="GRANT" th:selected="${rule.effect == 'GRANT'}">Grant</option>
+                    <option value="DENY" th:selected="${rule.effect == 'DENY'}">Deny</option>
+                </select>
+                <button class="btn">Apply</button>
+            </th:block>
+            <button th:unless="${person}" name="action" class="btn" th:value="${rule.allowed ? 'remove' : 'add'}" th:text="${rule.allowed ? 'Remove' : 'Add'}"></button>
+        </form>
+    </div>
+    <script src="/js/admin.js" defer></script>
+</section>

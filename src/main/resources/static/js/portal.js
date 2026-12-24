@@ -61,18 +61,68 @@ if (wizard) {
     const invalid = pages.findIndex(page => page.querySelector('.danger'));
     show(invalid >= 0 ? invalid : Number(wizard.dataset.start) - 1);
     wizard.addEventListener('invalid', e => show(pages.indexOf(e.target.closest('.step'))), true);
-    for (const field of wizard.querySelectorAll('[maxlength]')) {
+}
+
+const editor = wizard || document.querySelector('.published-editor form');
+if (editor) {
+    for (const field of editor.querySelectorAll('#title, #body')) {
         const count = () => field.nextElementSibling.textContent = `${field.value.length} / ${field.maxLength}`;
         field.addEventListener('input', count);
         count();
     }
     let edited = false;
-    wizard.addEventListener('input', e => { if (e.target.name) edited = true; });
-    wizard.addEventListener('submit', e => {
-        if (wizard.querySelector('[aria-busy=true]')) e.preventDefault();
+    editor.addEventListener('input', e => { if (e.target.name) edited = true; });
+    editor.addEventListener('submit', e => {
+        if (editor.querySelector('[aria-busy=true]')) e.preventDefault();
         else edited = false;
     });
     window.addEventListener('beforeunload', e => {
-        if (edited || wizard.querySelector('[aria-busy=true]')) e.preventDefault();
+        if (edited || editor.querySelector('[aria-busy=true]')) e.preventDefault();
     });
+}
+
+const themeButton = document.querySelector('#theme');
+if (themeButton) {
+    const root = document.documentElement;
+    const nextTheme = () => root.dataset.theme === 'dark' ? 'light' : 'dark';
+    function updateLabel() {
+        themeButton.title = `Switch to ${nextTheme()} mode`;
+        themeButton.setAttribute('aria-label', themeButton.title);
+    }
+    themeButton.hidden = false;
+    updateLabel();
+    themeButton.addEventListener('click', () => {
+        root.dataset.theme = nextTheme();
+        updateLabel();
+        try { localStorage.setItem('ngo-theme', root.dataset.theme); } catch { /* Session only. */ }
+    });
+}
+
+const picker = document.querySelector('.portrait-picker');
+if (picker) {
+    const input = picker.querySelector('#picture');
+    const remove = picker.querySelector('[type=checkbox]');
+    const avatar = picker.querySelector('.avatar');
+    const original = avatar.querySelector('img');
+    const preview = new Image();
+    preview.alt = '';
+    function refreshPortrait() {
+        if (preview.src) URL.revokeObjectURL(preview.src);
+        preview.remove();
+        if (original) original.hidden = !!remove?.checked;
+        const file = input.files[0];
+        if (!file || file.size > 5 * 1024 * 1024 || !['image/jpeg','image/png'].includes(file.type)) return;
+        if (original) original.hidden = true;
+        preview.src = URL.createObjectURL(file);
+        avatar.append(preview);
+    }
+    input.addEventListener('change', () => {
+        if (remove) remove.checked = false;
+        refreshPortrait();
+    });
+    remove?.addEventListener('change', () => {
+        if (remove.checked) input.value = '';
+        refreshPortrait();
+    });
+    refreshPortrait();
 }

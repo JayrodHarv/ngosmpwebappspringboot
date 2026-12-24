@@ -3,7 +3,9 @@ DELIMITER $$
 CREATE PROCEDURE sp_post_list(IN p_draft_owner INT UNSIGNED, IN p_limit INT, IN p_offset BIGINT,
                               IN p_type VARCHAR(50), IN p_search VARCHAR(120), IN p_sort VARCHAR(15))
 BEGIN
-    SELECT p.post_id, p.title, LEFT(p.body, 280) AS body, pt.slug AS type_slug, u.display_name,
+    SELECT p.post_id, p.title, LEFT(p.body, 280) AS body, pt.slug AS type_slug, u.display_name, u.pfp_image_id,
+           (SELECT COUNT(*) FROM post_comment pc JOIN message m USING (message_id)
+            WHERE pc.post_id=p.post_id AND m.message_type='COMMENT') AS comment_count,
            p.revision, p.published_at, p.updated_at, p.created_by,
            b.x_coord, b.y_coord, b.z_coord, b.date_built,
            (SELECT GROUP_CONCAT(t.name ORDER BY link.sort_order SEPARATOR ', ')

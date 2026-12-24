@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
+<head>
+    <title>Roles</title>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<main layout:fragment="content" class="wrap staff">
+    <nav th:replace="~{admin/shared :: nav('roles')}"></nav>
+    <h1>Roles</h1>
+    <section class="panel padded" sec:authorize="hasAuthority('ROLE_CREATE')">
+        <h2>New role</h2>
+        <form th:replace="~{admin/shared :: roleForm(${null})}"></form>
+    </section>
+    <section class="panel padded">
+        <a th:each="item : ${roles}" class="staff-row" th:href="|/admin/roles/${item.id}|">
+            <div><i class="swatch" th:style="|background-color:${item.color ?: '#668775'}|"></i><b th:text="${item.name}"></b>
+                <p th:text="${item.description}"></p></div>
+            <small th:text="|${item.members} players · ${item.grants} permissions|"></small>
+        </a>
+    </section>
+</main>
+</body>
+</html>
