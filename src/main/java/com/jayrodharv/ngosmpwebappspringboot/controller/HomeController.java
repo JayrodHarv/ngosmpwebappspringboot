@@ -1,6 +1,11 @@
 package com.jayrodharv.ngosmpwebappspringboot.controller;
 
 import com.jayrodharv.ngosmpwebappspringboot.dto.post.PostView;
+import com.jayrodharv.ngosmpwebappspringboot.config.CustomUserDetails;
+import com.jayrodharv.ngosmpwebappspringboot.model.Permission;
+import com.jayrodharv.ngosmpwebappspringboot.poll.PollService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
 import com.jayrodharv.ngosmpwebappspringboot.media.MediaService;
 import com.jayrodharv.ngosmpwebappspringboot.service.PostService;
 import lombok.RequiredArgsConstructor;
@@ -14,12 +19,22 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class HomeController {
     private final PostService posts;
     private final MediaService media;
+    private final PollService polls;
 
     @GetMapping("/")
-    public String home(Model model) {
-        PostService.Page latest = posts.feed(1, "", "", "newest");
-        model.addAttribute("posts", latest);
-        model.addAttribute("covers", media.forPosts(latest.items().stream().map(PostView::id).toList()));
+    @Transactional(readOnly = true)
+    public String home(Model model, @AuthenticationPrincipal CustomUserDetails user) {
+        var latest = posts.feed(1, "", "", "newest").items().stream().limit(6).toList();
+        model.addAttribute("latest", latest);
+        model.addAttribute("covers", media.forPosts(latest.stream().map(PostView::id).toList()));
+        model.addAttribute("discussions", posts.feed(1, "discussion", "", "newest").items().stream().limit(3).toList());
+        if (user == null || user.hasPermission(Permission.VOTE_VIEW)) {
+            Integer viewer = user == null ? null : user.getUserId();
+            polls.list("active", 1, viewer).items().stream().findFirst().ifPresent(poll -> {
+                model.addAttribute("poll", poll);
+                model.addAttribute("ballot", polls.ballot(poll.id(), viewer));
+            });
+        }
         return "home";
     }
 

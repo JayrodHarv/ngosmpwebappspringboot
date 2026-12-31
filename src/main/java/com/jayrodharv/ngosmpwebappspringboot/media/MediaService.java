@@ -41,7 +41,7 @@ public class MediaService {
         jdbc.query("""
                 SELECT pf.post_id, f.file_id, f.name, f.mime_type, f.size_bytes
                 FROM post_file pf JOIN file f USING (file_id)
-                WHERE pf.post_id IN (%s)
+                WHERE pf.post_id IN (%s) AND NOT f.blocked
                 ORDER BY pf.post_id, pf.role = 'COVER' DESC, pf.sort_order, pf.file_id
                 """.formatted(placeholders), (RowCallbackHandler) rs -> {
             var item = new Attachment(rs.getLong(2), rs.getString(3), rs.getString(4), rs.getLong(5));
@@ -86,10 +86,10 @@ public class MediaService {
 
     private List<Attachment> attach(long post, int owner, Path staging, MediaProbe info, String hash, long size) {
         requireOwner(post, owner, true);
-        var existing = items(post);
+        var existing = attachmentIds(post);
         if (existing.size() >= 20) throw new ResponseStatusException(CONFLICT);
         long id = store(owner, staging, info, hash, size);
-        if (existing.stream().anyMatch(item -> item.id() == id)) throw new ResponseStatusException(CONFLICT);
+        if (existing.contains(id)) throw new ResponseStatusException(CONFLICT);
         jdbc.update("INSERT INTO post_file(post_id,file_id,role,sort_order,created_by) VALUES(?,?,?,?,?)",
                 post, id, existing.isEmpty() ? "COVER" : "GALLERY", existing.size(), owner);
         log.info("Attached media postId={} fileId={} userId={}", post, id, owner);
@@ -142,6 +142,13 @@ public class MediaService {
         return id;
     }
 
+    private List<Long> attachmentIds(long post) {
+        return jdbc.queryForList("""
+                SELECT file_id FROM post_file WHERE post_id=?
+                ORDER BY role='COVER' DESC, sort_order, file_id
+                """, Long.class, post);
+    }
+
     private List<Attachment> items(long post) {
         return forPosts(List.of(post)).getOrDefault(post, List.of());
     }
@@ -149,7 +156,7 @@ public class MediaService {
     @Transactional
     public List<Attachment> action(long post, long file, String action, int owner) {
         requireOwner(post, owner, true);
-        List<Long> ids = new ArrayList<>(items(post).stream().map(Attachment::id).toList());
+        List<Long> ids = attachmentIds(post);
         int from = ids.indexOf(file);
         if (from < 0) throw new ResponseStatusException(NOT_FOUND);
         ids.remove(from);
@@ -180,7 +187,7 @@ public class MediaService {
     public Download portrait(int player) {
         return jdbc.query("""
                 SELECT f.path, f.mime_type FROM user u JOIN file f ON u.pfp_image_id=f.file_id
-                WHERE u.user_id=? AND u.status='ACTIVE' AND f.mime_type IN ('image/png','image/jpeg','image/webp')
+                WHERE u.user_id=? AND NOT f.blocked AND u.status='ACTIVE' AND f.mime_type IN ('image/png','image/jpeg','image/webp')
                   AND NOT EXISTS (SELECT 1 FROM system_user WHERE user_id=u.user_id)
                 """, this::download, player).stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
     }
@@ -188,8 +195,13 @@ public class MediaService {
     public Download file(long post, long id, Integer user) {
         return jdbc.query("""
                 SELECT f.path, f.mime_type FROM file f JOIN post_file pf USING(file_id) JOIN post p USING(post_id)
-                WHERE pf.post_id=? AND pf.file_id=? AND (p.status='PUBLISHED' OR (p.status='DRAFT' AND p.created_by=?))
+                WHERE pf.post_id=? AND pf.file_id=? AND NOT f.blocked AND (p.status='PUBLISHED' OR (p.status='DRAFT' AND p.created_by=?))
                 """, this::download, post, id, user).stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    }
+
+    public Download preview(long id) {
+        return jdbc.query("SELECT path,mime_type FROM file WHERE file_id=?", this::download, id)
+                .stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
     }
 
     private Download download(java.sql.ResultSet rs, int row) throws java.sql.SQLException {

@@ -2,7 +2,7 @@
 .staff-nav,.staff-row,.role-form { display:flex; align-items:center; gap:16px; flex-wrap:wrap }
 .staff-nav { margin-bottom:28px; border-bottom:1px solid var(--line); padding-bottom:14px; gap:10px }
 .staff-nav strong { margin-right:auto; font-size:18px }
-.staff-nav a { padding:8px 12px; font-weight:650; border-radius:6px }
+.staff-nav a { padding:9px 16px; font-weight:700; border-radius:32px }
 .staff-nav .current { background:var(--tint) }
 .staff h1 { font-size:clamp(26px,4vw,36px); margin-bottom:20px }
 .staff h2 { font-size:20px }
@@ -11,8 +11,13 @@
 .staff section,.staff details { margin-top:18px }
 .metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
 .metrics .panel { padding:18px 22px; color:var(--muted) }
-.metrics strong { display:block; font-size:28px; font-weight:650; color:var(--ink) }
-.metrics .panel:nth-child(-n+3) { border-top:3px solid var(--green) }
+.metrics strong { display:block; font-size:34px; letter-spacing:-.05em; font-weight:750; color:var(--ink) }
+.metrics .panel:nth-child(-n+3) { background:var(--tint) }
+.metrics .panel:nth-child(-n+3) strong { color:var(--link) }
+.staff .upload-grid :is(img,video) { border-radius:12px }
+.staff .row:has(input[type=search]) { flex-wrap:wrap }
+.staff .row>input[type=search] { flex-basis:180px; border-radius:32px }
+.staff .row label:has(input[type=checkbox]) { display:flex; align-items:center; gap:6px; margin:0 }
 .staff-row { justify-content:space-between; padding:14px 0; font-size:14px }
 .staff-row+.staff-row { border-top:1px solid var(--line) }
 .staff-row>div:first-child { flex:1 1 260px }

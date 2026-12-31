@@ -195,6 +195,20 @@ class PortalTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$[0].mime").value("image/webp"));
         long fileId = jdbc.queryForObject("SELECT file_id FROM post_file WHERE post_id=?", Long.class, id);
         String src = "/media/" + id + "/" + fileId;
+        var admin = staff("ADMIN");
+        var mod = staff("MODERATOR");
+        String preview = "/admin/uploads/" + fileId;
+        mvc.perform(get("/admin/uploads").session(admin)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(preview)));
+        mvc.perform(get(preview).session(mod)).andExpect(status().isForbidden());
+        mvc.perform(post(preview).session(mod).with(csrf()).param("block","true")).andExpect(status().isForbidden());
+        mvc.perform(post(preview).session(admin).param("block","true")).andExpect(status().isForbidden());
+        mvc.perform(post(preview).session(admin).with(csrf()).param("block","true")).andExpect(redirectedUrl("/admin/uploads"));
+        mvc.perform(get(src).session(author)).andExpect(status().isNotFound());
+        mvc.perform(get(preview).session(admin)).andExpect(content().bytes(file.getBytes()));
+        mvc.perform(get("/admin/uploads?blocked=true").session(admin)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Restore")));
+        mvc.perform(post(preview).session(admin).with(csrf()).param("block","false")).andExpect(redirectedUrl("/admin/uploads"));
         mvc.perform(get(src)).andExpect(status().isNotFound());
         mvc.perform(get(src).session(visitor)).andExpect(status().isNotFound());
         mvc.perform(get(src).session(author).header("Range", "bytes=0-15"))
@@ -221,7 +235,9 @@ class PortalTests {
     @Test
     void communityPagesAndBuildDetailsUseRealPostData() throws Exception {
         var session = member();
-        mvc.perform(get("/")).andExpect(content().string(containsString("SMP Community")));
+        mvc.perform(get("/")).andExpect(content().string(containsString("A Minecraft server")))
+                .andExpect(content().string(containsString(">Register</a>")))
+                .andExpect(content().string(not(containsString("Community"))));
         String title = "Castle " + UUID.randomUUID();
         String edit = mvc.perform(post("/posts").with(csrf()).session(session)
                 .param("type", "build").param("title", title))
@@ -255,6 +271,38 @@ class PortalTests {
         mvc.perform(multipart("/profile/edit").session(visitor).with(csrf()).param("displayName", "Other")
                 .param("minecraftName", "bad name").param("banner", "13").param("bio", "a".repeat(501)))
             .andExpect(model().attributeHasFieldErrors("form", "minecraftName", "banner", "bio"));
+    }
+
+    @Test
+    void quickPortraitChangesOnlyTheSignedInPlayer() throws Exception {
+        var owner = member();
+        String page = "/players/" + latestPlayer();
+        var other = member();
+        byte[] icon = getClass().getResourceAsStream("/static/images/NoGoOutsideWebsiteIcon.png").readAllBytes();
+        mvc.perform(get(page).session(owner)).andExpect(content().string(containsString("Save picture")));
+        mvc.perform(get(page).session(other)).andExpect(content().string(not(containsString("Save picture"))));
+        mvc.perform(multipart("/profile/picture").file("picture", icon).session(owner))
+                .andExpect(status().isForbidden());
+        mvc.perform(multipart("/profile/picture").file("picture", icon).session(owner).with(csrf()))
+                .andExpect(redirectedUrl(page));
+        mvc.perform(get(page + "/avatar")).andExpect(status().isOk());
+        mvc.perform(multipart("/profile/picture").file("picture", new byte[]{1}).session(owner).with(csrf()))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(get(page + "/avatar")).andExpect(status().isOk());
+        mvc.perform(multipart("/profile/picture").param("removePicture","true").session(owner).with(csrf()))
+                .andExpect(redirectedUrl(page));
+        mvc.perform(get(page + "/avatar")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void publicPanoramaSupportsStreaming() throws Exception {
+        mvc.perform(get("/")).andExpect(content().string(containsString("data-accent=\"purple\"")))
+                .andExpect(content().string(containsString("panorama.js")));
+        for (String name : java.util.List.of("ngo", "grontburg", "summerset")) {
+            mvc.perform(get("/images/world/" + name + ".mp4").header("Range", "bytes=0-15"))
+                    .andExpect(status().isPartialContent()).andExpect(content().contentType("video/mp4"))
+                    .andExpect(header().string("Content-Range", startsWith("bytes 0-15/")));
+        }
     }
 
     @Test
@@ -575,6 +623,9 @@ class PortalTests {
                 .andExpect(status().isNotFound());
         mvc.perform(pollForm(url + "/publish", author)).andExpect(redirectedUrl(url));
         mvc.perform(get("/votes")).andExpect(content().string(containsString("Next project")));
+        mvc.perform(get("/")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("preview-choice")))
+                .andExpect(content().string(not(containsString("<progress"))));
         mvc.perform(get(url)).andExpect(content().string(containsString("By the sea")))
                 .andExpect(content().string(not(containsString("Vote results"))));
         var ids = jdbc.queryForList("SELECT option_id FROM vote_option WHERE vote_id=? ORDER BY sort_order", String.class, url.substring(7));
@@ -587,6 +638,10 @@ class PortalTests {
         mvc.perform(post(actions + "/cast").session(voter).with(csrf()).param("round", "1").param("option", ids.get(0), ids.get(1)))
                 .andExpect(status().is3xxRedirection());
         mvc.perform(get(url).session(voter)).andExpect(content().string(containsString("Vote results")));
+        mvc.perform(get("/").session(voter)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("A Minecraft server")))
+                .andExpect(content().string(containsString("<progress")))
+                .andExpect(content().string(not(containsString(">Register</a>"))));
         mvc.perform(post(actions + "/cast").session(voter).with(csrf()).param("round", "1").param("option", ids.getLast()))
                 .andExpect(status().is3xxRedirection());
         org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(0,0,1), jdbc.queryForList(

@@ -5,9 +5,8 @@
 <body>
 <main layout:fragment="content" class="wrap ">
     <div class="split heading">
-        <div><h1 th:text="${drafts ? 'My drafts' : 'Feed'}"></h1>
-            <p th:text="${drafts ? 'Only you can see these posts. Pick up where you left off.' : 'Check out the latest builds, stories and discussions from the community.'}"></p></div>
-        <a class="btn green" href="/posts/new" sec:authorize="hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#plus"></use></svg> Create Post</a>
+        <div><h1 th:text="${drafts ? 'My drafts' : (type == 'build' ? 'Builds' : (type == 'discussion' ? 'Discussions' : 'Feed'))}"></h1>
+            <p th:text="${drafts ? 'Only you can see these posts. Pick up where you left off.' : 'Explore builds, stories and discussions from the server.'}"></p></div>
         <a sec:authorize="isAnonymous()" class="btn green" href="/auth/login">Sign in to post</a>
     </div>
     <div class="columns" th:classappend="${drafts} ? 'solo'">
@@ -45,9 +44,9 @@
         </aside>
     </div>
     <nav class="pager row" aria-label="Pages" th:if="${posts.number > 1 or posts.hasNext}">
-        <a class="btn" th:if="${posts.number > 1}" th:href="${drafts} ? @{/posts/drafts(page=${posts.number - 1})} : @{/feed(page=${posts.number - 1},q=${q},sort=${sort},type=${type})}"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#chevron-left"></use></svg> Previous</a>
+        <a class="btn" th:if="${posts.number > 1}" th:href="${drafts} ? @{/posts/drafts(page=${posts.number - 1})} : @{/feed(page=${posts.number - 1},q=${q},sort=${sort},type=${type})}">Previous</a>
         <b th:text="${posts.number}"></b>
-        <a class="btn" th:if="${posts.hasNext}" th:href="${drafts} ? @{/posts/drafts(page=${posts.number + 1})} : @{/feed(page=${posts.number + 1},q=${q},sort=${sort},type=${type})}">Next <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#chevron-right"></use></svg></a>
+        <a class="btn" th:if="${posts.hasNext}" th:href="${drafts} ? @{/posts/drafts(page=${posts.number + 1})} : @{/feed(page=${posts.number + 1},q=${q},sort=${sort},type=${type})}">Next</a>
     </nav>
 </main>
 </body>

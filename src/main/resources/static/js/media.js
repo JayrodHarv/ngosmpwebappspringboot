@@ -78,8 +78,8 @@ function setupEditor(editor) {
                 };
                 controls.append(button);
             }
-            if (index) action('left', 'Move left', '←');
-            if (index < files.length - 1) action('right', 'Move right', '→');
+            if (index) action('left', 'Move left', 'Earlier');
+            if (index < files.length - 1) action('right', 'Move right', 'Later');
             if (index) action('cover', 'Set cover', 'Cover');
             action('remove', 'Remove', 'Remove');
             queue.append(tile);

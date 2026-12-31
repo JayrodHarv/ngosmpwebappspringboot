@@ -13,6 +13,11 @@
 .portrait-picker, .names { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px }
 .portrait-picker { grid-template-columns:auto minmax(0,1fr); align-items:center; margin-top:24px }
 .portrait-picker label { margin-top:0 }
+.profile-controls { display:flex; flex-wrap:wrap; gap:8px; justify-content:end; margin-top:54px }
+.picture-form { display:none; scroll-margin:24px; padding:18px; margin:15px 0 24px; background:var(--page); border-radius:16px }
+.picture-form:target { display:block }
+.picture-form .portrait-picker { margin-top:0 }
+.portrait-picker input::file-selector-button { background:var(--tint); color:var(--link); border:none; border-radius:22px; font:inherit; font-weight:700; padding:8px 14px; margin-right:10px; cursor:pointer }
 .portrait-picker input[type=file] { font-size:14px; padding:9px }
 .remove { display:flex; align-items:center; gap:8px; font-size:14px }
 .remove input, .banners input { width:auto; accent-color:var(--action) }
@@ -25,6 +30,8 @@
 .banners input { position:absolute; bottom:5px; right:5px }
 .banners input:checked + img { outline:3px solid var(--green); outline-offset:2px }
 @media(max-width:580px) {
+    .identity { flex-wrap:wrap; align-items:start }
+    .profile-controls { margin-top:0; flex-basis:100%; justify-content:start }
     .portrait-picker, .names { grid-template-columns:minmax(0,1fr); gap:0 }
     .portrait-picker .avatar { margin-bottom:14px }
     .banners { grid-template-columns:repeat(3,1fr) }

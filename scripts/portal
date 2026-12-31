@@ -3,10 +3,121 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 files=(-f docker-compose.yaml -f docker-compose.prod.yml)
 if [[ -f .portal-proxy ]]; then files+=(-f docker-compose.proxy.yml); fi
+backup_dir=backups
+unset PORTAL_DB_DIR PORTAL_UPLOAD_DIR
+declare -A mounts=()
+if [[ -f .portal-storage ]]; then
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ -z $line || $line == \#* ]] && continue
+        if [[ ! $line =~ ^(database|uploads|backups)=(/[^[:space:]]+)$ ]]; then
+            echo "Invalid .portal-storage line: $line" >&2
+            exit 2
+        fi
+        key=${BASH_REMATCH[1]}
+        root=${BASH_REMATCH[2]}
+        [[ ! -v mounts[$key] ]] || { echo "Duplicate storage setting: $key" >&2; exit 2; }
+        mounts[$key]=$root
+        dir="$root/smp-portal/$key"
+        case $key in
+            database) export PORTAL_DB_DIR=$dir; files+=(-f docker-compose.storage-db.yml) ;;
+            uploads) export PORTAL_UPLOAD_DIR=$dir; files+=(-f docker-compose.storage-uploads.yml) ;;
+            backups) backup_dir=$dir ;;
+        esac
+    done < .portal-storage
+fi
+check_storage() {
+    local key root dir
+    for key in "$@"; do
+        [[ -v mounts[$key] ]] || continue
+        root=${mounts[$key]}
+        dir="$root/smp-portal/$key"
+        if ! mountpoint -q -- "$root" || [[ ! -d $dir || -L $dir ]]; then
+            echo "Missing mount $root or directory $dir; refusing to use fallback storage" >&2
+            exit 1
+        fi
+        if [[ $key == database ]]; then
+            case $(findmnt -n -o FSTYPE -T "$dir") in
+                ext4|xfs) ;;
+                *) echo "Use a dedicated ext4 or XFS filesystem for MariaDB" >&2; exit 1 ;;
+            esac
+        fi
+        if [[ $key == backups && ! -w $dir ]]; then
+            echo "Backup directory is not writable: $dir" >&2; exit 1
+        fi
+    done
+}
+case ${1:-} in
+    storage)
+        echo "Database: ${PORTAL_DB_DIR:-Docker volume mariadb_data}"
+        echo "Uploads: ${PORTAL_UPLOAD_DIR:-Docker volume post_uploads}"
+        echo "Backups: $backup_dir"
+        check_storage database uploads backups
+        exit 0 ;;
+    backup) check_storage database uploads backups ;;
+    backup-db|enable-backups) check_storage database backups ;;
+    up|start|restart|run|create|watch) check_storage database uploads ;;
+esac
 compose() {
     docker compose -p smp-portal "${files[@]}" "$@"
 }
+dump_database() {
+    compose exec -T mariadb sh -ec '
+        export MYSQL_PWD="$(cat "$MARIADB_ROOT_PASSWORD_FILE")"
+        exec mariadb-dump -uroot --single-transaction --routines --events --triggers smpdb
+    ' | gzip > "$1"
+    gzip -t "$1"
+}
+lock_backup() {
+    umask 077
+    mkdir -p backups
+    exec 9>backups/.lock
+    flock -n 9 || { echo "Backup already running" >&2; exit 1; }
+}
 case ${1:-} in
+    enable-backups)
+        [[ $PWD =~ ^/[a-zA-Z0-9_./-]+$ ]] || { echo "Use a simple checkout path without spaces" >&2; exit 1; }
+        [[ $(id -u) != 0 ]] || { echo "Run as the deployment user, without sudo" >&2; exit 1; }
+        unit=$(mktemp)
+        trap 'rm -f "$unit"' EXIT
+        sed -e "s|DEPLOY_DIR|$PWD|" -e "s|DEPLOY_USER|$(id -u)|" deploy/portal-backup.service.in > "$unit"
+        sudo install -m 644 "$unit" /etc/systemd/system/portal-backup.service
+        sudo install -m 644 deploy/portal-backup.timer /etc/systemd/system/
+        sudo systemctl daemon-reload
+        sudo systemctl start portal-backup.service
+        sudo systemctl enable --now portal-backup.timer
+        systemctl list-timers portal-backup.timer
+        ;;
+    reader)
+        # Print credentials only on explicit request, never in command arguments.
+        umask 077
+        key=secrets/db_reader_password.txt
+        if [[ ! -e $key ]]; then openssl rand -hex 32 > "$key"; fi
+        password=$(cat "$key")
+        [[ $password =~ ^[0-9a-f]{64}$ ]] || exit 1
+        compose exec -T mariadb sh -ec '
+            export MYSQL_PWD="$(cat "$MARIADB_ROOT_PASSWORD_FILE")"
+            exec mariadb -uroot
+        ' <<SQL
+CREATE USER IF NOT EXISTS 'portal_reader'@'%' IDENTIFIED BY '$password';
+ALTER USER 'portal_reader'@'%' IDENTIFIED BY '$password';
+GRANT SELECT, SHOW VIEW ON smpdb.* TO 'portal_reader'@'%';
+SQL
+        echo "User: portal_reader. Password: cat $key"
+        ;;
+    backup-db)
+        lock_backup
+        keep=${PORTAL_BACKUP_KEEP:-14}
+        [[ $keep =~ ^[1-9][0-9]{0,3}$ ]] || { echo "Keep 1–9999 backups" >&2; exit 2; }
+        mkdir -p "$backup_dir/database"
+        dest="$backup_dir/database/$(date -u +%Y%m%dT%H%M%S%NZ).sql.gz"
+        trap 'rm -f "$dest.partial"' EXIT
+        dump_database "$dest.partial"
+        mv "$dest.partial" "$dest"
+        echo "Saved $dest"
+        shopt -s nullglob
+        dumps=("$backup_dir"/database/20??????T???????????????Z.sql.gz)
+        for ((i=0; i<${#dumps[@]}-keep; i++)); do rm -- "${dumps[i]}"; done
+        ;;
     init)
         umask 077
         mkdir secrets
@@ -28,20 +139,17 @@ case ${1:-} in
         '
         ;;
     backup)
-        umask 077
-        dir="backups/$(date -u +%Y%m%dT%H%M%SZ)"
-        mkdir -p backups
+        lock_backup
+        dir="$backup_dir/$(date -u +%Y%m%dT%H%M%SZ)"
         mkdir "$dir.partial"
         [[ -n $(compose ps --status running -q app) ]] || { echo "App must be running" >&2; exit 1; }
         compose stop app
         trap 'compose start app' EXIT
-        compose exec -T mariadb sh -ec '
-            export MYSQL_PWD="$(cat "$MARIADB_ROOT_PASSWORD_FILE")"
-            exec mariadb-dump -uroot --single-transaction --routines --events --triggers smpdb
-        ' | gzip > "$dir.partial/db.sql.gz"
+        dump_database "$dir.partial/db.sql.gz"
         mkdir "$dir.partial/uploads"
-        compose cp app:/app/uploads/. "$dir.partial/uploads/"
-        gzip -t "$dir.partial/db.sql.gz"
+        # Read as the app UID, including on NFS exports with root squashing.
+        compose run --rm -T --no-deps --entrypoint tar app -C /app/uploads -cf - . |
+            tar -C "$dir.partial/uploads" --no-same-owner --no-same-permissions -xf -
         mv "$dir.partial" "$dir"
         echo "Saved $dir"
         ;;

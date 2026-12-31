@@ -6,6 +6,8 @@ x-logging: &logging
 services:
   mariadb:
     logging: *logging
+    ports:
+      - "127.0.0.1:${PORTAL_DB_PORT:-13306}:3306"
     environment:
       MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
       MARIADB_ROOT_HOST: localhost

@@ -87,7 +87,7 @@ public class PostController {
                          @PathVariable String action, @RequestParam long revision, RedirectAttributes flash) {
         boolean draft = action.equals("discard");
         posts.remove(user, id, revision, draft);
-        flash.addFlashAttribute("success", draft ? "Draft discarded." : "Post removed from the community.");
+        flash.addFlashAttribute("success", draft ? "Draft discarded." : "Post removed.");
         return draft ? "redirect:/posts/drafts" : "redirect:/feed";
     }
 

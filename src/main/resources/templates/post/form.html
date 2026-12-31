@@ -39,8 +39,8 @@
                 </div>
                 <div class="actions">
                     <button class="btn" type="submit"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#save"></use></svg> Save Draft</button>
-                    <button th:if="${draft == null}" class="btn green" type="submit">Next <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-right"></use></svg></button>
-                    <button th:if="${draft != null}" class="btn green next" type="button">Next <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-right"></use></svg></button>
+                    <button th:if="${draft == null}" class="btn green" type="submit">Next</button>
+                    <button th:if="${draft != null}" class="btn green next" type="button">Next</button>
                 </div>
             </section>
             <th:block th:if="${draft != null}">
@@ -50,9 +50,9 @@
                         <section th:replace="~{poll/editor :: options}"></section>
                     </th:block>
                     <th:block th:replace="~{fragments/post-fields :: details(${draft.type})}"></th:block>
-                    <div class="actions"><button type="button" class="btn back"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-left"></use></svg> Back</button>
+                    <div class="actions"><button type="button" class="btn back">Back</button>
                         <button class="btn" type="submit"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#save"></use></svg> Save Draft</button>
-                        <button type="button" class="btn green next">Next <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-right"></use></svg></button></div>
+                        <button type="button" class="btn green next">Next</button></div>
                 </section>
                 <section class="step panel">
                     <h2>Step 3: Add Media</h2><p>Upload images and videos to showcase your post.</p>
@@ -63,7 +63,7 @@
                         <div class="image-pickers"></div>
                         <p class="notice">Publishing locks the question, options and media. You can close the vote early or restart it after it ends.</p>
                     </section>
-                    <div class="actions"><button type="button" class="btn back"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-left"></use></svg> Back</button>
+                    <div class="actions"><button type="button" class="btn back">Back</button>
                         <button class="btn" type="submit"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#save"></use></svg> Save Draft</button>
                         <button sec:authorize="hasAuthority('POST_CREATE')" class="btn green" type="submit" th:formaction="@{/posts/{id}/publish(id=${draft.id})}"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#check"></use></svg> Publish Post</button></div>
                 </section>

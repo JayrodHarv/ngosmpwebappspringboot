@@ -1,0 +1,8 @@
+services:
+  mariadb:
+    volumes:
+      - type: bind
+        source: ${PORTAL_DB_DIR:?Missing database directory}
+        target: /var/lib/mysql
+        bind:
+          create_host_path: false

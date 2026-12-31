@@ -21,6 +21,7 @@ public class AdminController {
     @GetMapping({"", "/"})
     public String dashboard(@AuthenticationPrincipal CustomUserDetails actor, Model model) {
         model.addAttribute("stats", queries.overview());
+        model.addAttribute("manageUploads", AdminQueries.admin(actor));
         model.addAttribute("posts", queries.recentPosts());
         if (actor.hasPermission(Permission.AUDIT_VIEW)) model.addAttribute("activity", queries.activity());
         return "admin/dashboard";
