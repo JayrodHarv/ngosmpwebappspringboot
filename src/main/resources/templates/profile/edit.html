@@ -11,13 +11,13 @@
             <div th:each="message : ${#fields.allErrors()}" th:text="${message}"></div>
             If you picked a picture, please select it again.
         </div>
-        <div class="portrait-picker">
+        <div class="portrait-picker" th:fragment="portrait">
             <span th:replace="~{fragments/player :: avatar(${player.id}, ${player.displayName}, ${player.avatarId})}"></span>
             <div>
                 <label for="picture">Profile picture</label>
                 <input id="picture" type="file" name="picture" accept="image/png,image/jpeg" aria-describedby="photo-help">
                 <p id="photo-help">PNG or JPEG · Up to 5 MB and 16 megapixels · Cropped to a square</p>
-                <label class="remove" th:if="${player.avatarId != null}"><input type="checkbox" th:field="*{removePicture}"> Remove picture</label>
+                <label class="remove" th:if="${player.avatarId != null}"><input type="checkbox" name="removePicture" value="true" th:checked="${form != null and form.removePicture}"> Remove picture</label>
             </div>
         </div>
         <div class="names">

@@ -1,38 +1,67 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
       xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
-<head><title>Home</title></head>
+<head><title>Home</title><script src="/js/panorama.js" defer></script></head>
 <body>
 <main layout:fragment="content" class="wrap landing">
+    <div class="panorama" aria-hidden="true">
+        <video muted playsinline preload="none" poster="/images/world/panorama.webp" disablepictureinpicture></video>
+    </div>
     <section class="hero">
         <div>
-            <strong>Welcome to</strong>
-            <h1>No Go Outside<br><span>SMP Community</span></h1>
-            <p>Show off your builds, share stories from the server, and connect with fellow Minecraft players.</p>
-            <div class="row">
-                <a href="/feed?type=build" class="btn green"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#box"></use></svg> Explore Builds</a>
-                <a href="/auth/register" class="btn ghost" sec:authorize="isAnonymous()"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#users"></use></svg> Join the Community</a>
-                <a class="btn ghost" href="/posts/new" sec:authorize="hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#plus"></use></svg> Create Post</a>
-            </div>
+            <strong class="kicker">✦ &nbsp; A Minecraft server</strong>
+            <h1>No Go<br><span>Outside.</span></h1>
+            <p>Explore our builds, meet the players and help shape a world we’ve made together.</p>
+            <div class="row"><a href="/feed?type=build" class="btn green">Explore builds</a><a href="/feed">Browse feed</a></div>
+        </div>
+        <div class="tour" hidden>
+            <span id="location-name">No Go Outside</span>
+            <button type="button" id="tour-play">Play</button>
+            <button type="button" id="tour-next" aria-label="Next flythrough">Next</button>
         </div>
     </section>
-    <h2 class="center">Everything you need to connect and create</h2>
-    <div class="features">
-        <a class="panel" href="/feed?type=build"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#box"></use></svg><b>Showcase Builds</b><span>Explore cities, bases and years of building together.</span></a>
-        <a class="panel" href="/feed?type=discussion"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#messages-square"></use></svg><b>Join Discussions</b><span>Share ideas and ask the community.</span></a>
-        <a class="panel" href="/feed?type=history"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#history"></use></svg><b>World History</b><span>Revisit the milestones of our shared world.</span></a>
-        <a class="panel" href="/feed?type=lore"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#book-open"></use></svg><b>Read the Lore</b><span>Discover the stories behind our landmarks.</span></a>
-        <a class="panel" href="/feed?type=guide"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#scroll-text"></use></svg><b>Player Guides</b><span>Find tips and share what you know.</span></a>
-        <a class="panel" href="/feed"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#images"></use></svg><b>Community Feed</b><span>Browse new posts, screenshots and videos.</span></a>
+    <div class="home-grid">
+        <section>
+            <div class="split"><h2>Latest posts</h2><a href="/feed">View all posts</a></div>
+            <div class="headlines" th:with="drafts=${false}">
+                <th:block th:each="post : ${latest}"><article th:replace="~{fragments/entry :: card}"></article></th:block>
+            </div>
+            <div class="panel empty" th:if="${latest.isEmpty()}">
+                <h3>No posts yet</h3><p>New builds, stories and guides will appear here.</p>
+            </div>
+        </section>
+        <aside>
+            <section class="panel" sec:authorize="isAnonymous() or hasAuthority('VOTE_VIEW')">
+                <div class="split"><span class="kicker">● &nbsp; Server vote</span>
+                    <time class="utc" th:if="${poll != null and poll.end != null}" th:text="${poll.end}"></time>
+                </div>
+                <th:block th:if="${poll != null}">
+                    <h3 th:text="${poll.title}"></h3>
+                    <p th:text="|${poll.voters} ${poll.voters == 1 ? 'voter' : 'voters'} · ${poll.options} options|"></p>
+                    <div class="preview-choice" th:each="choice,stat : ${ballot.options}" th:if="${stat.index < 3}">
+                        <div class="split"><span th:text="${choice.title}"></span>
+                            <b th:if="${ballot.results}" th:text="|${choice.count * 100 / ballot.voters}%|"></b>
+                        </div>
+                        <progress th:if="${ballot.results}" th:value="${choice.count}" th:max="${ballot.voters}" th:attr="aria-label=${choice.title}"></progress>
+                    </div>
+                    <a class="btn green" th:href="|/posts/${poll.id}#ballot|">View vote</a>
+                </th:block>
+                <th:block th:unless="${poll != null}">
+                    <h3>No active votes</h3><p>Check upcoming votes or see the results of past decisions.</p>
+                    <a class="btn green" href="/votes">View votes</a>
+                </th:block>
+            </section>
+            <section class="panel">
+                <h3>Latest discussions</h3>
+                <a class="topic" th:each="topic : ${discussions}" th:href="|/posts/${topic.id}|">
+                    <b th:text="${topic.title}"></b>
+                    <span th:text="|${topic.commentCount} ${topic.commentCount == 1 ? 'reply' : 'replies'} · ${#temporals.format(topic.publishedAt, 'MMM d')}|"></span>
+                </a>
+                <p th:if="${discussions.isEmpty()}">No discussions yet.</p>
+                <a class="btn" href="/feed?type=discussion">Browse discussions</a>
+            </section>
+        </aside>
     </div>
-    <div class="split heading">
-        <div><h2><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#star"></use></svg> Latest Posts</h2><p>See what the community has been working on.</p></div>
-        <a class="btn" href="/feed">View all posts <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-right"></use></svg></a>
-    </div>
-    <div class="latest" th:with="drafts=${false}">
-        <th:block th:each="post : ${posts.items}"><article th:replace="~{fragments/entry :: card}"></article></th:block>
-    </div>
-    <div class="panel empty" th:if="${posts.items.isEmpty()}"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#images"></use></svg><h3>No posts yet</h3><p>Published posts will appear here.</p></div>
 </main>
 </body>
 </html>

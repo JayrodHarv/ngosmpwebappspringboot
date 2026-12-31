@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
       xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
-<head><title>Create account</title></head>
+<head><title>Register</title></head>
 <body>
 <main layout:fragment="content" class="wrap auth-wrap">
     <section class="panel auth">
-        <div class="scene"></div>
+        <div class="scene" aria-hidden="true"><div>No Go<br><span>Outside.</span></div></div>
         <div class="padded">
-            <h1>Create account</h1>
+            <h1>Register</h1>
             <form th:action="@{/auth/register}" method="post">
 
         <div class="mb-3">
@@ -30,7 +30,7 @@
         <input id="confirmPassword" name="confirmPassword" type="password"
         class="form-control" required/>
         </div>
-            <button class="btn green">Create account <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#arrow-right"></use></svg></button>
+            <button class="btn green">Register</button>
             </form>
             <p>Already a member? <a href="/auth/login">Sign in</a></p>
         </div>

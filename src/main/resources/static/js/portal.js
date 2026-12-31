@@ -81,20 +81,35 @@ if (editor) {
     });
 }
 
-const themeButton = document.querySelector('#theme');
-if (themeButton) {
+const appearance = document.querySelector('#appearance');
+if (appearance) {
     const root = document.documentElement;
-    const nextTheme = () => root.dataset.theme === 'dark' ? 'light' : 'dark';
-    function updateLabel() {
-        themeButton.title = `Switch to ${nextTheme()} mode`;
-        themeButton.setAttribute('aria-label', themeButton.title);
+    appearance.hidden = false;
+    for (const [key, attribute, fallback] of [['theme','mode','dark'], ['accent','accent','purple']]) {
+        const buttons = [...appearance.querySelectorAll(`button[data-${attribute}]`)];
+        const select = value => {
+            root.dataset[key] = value;
+            buttons.forEach(button => button.setAttribute('aria-pressed', button.dataset[attribute] === value));
+        };
+        const saved = root.dataset[key];
+        select(buttons.some(b => b.dataset[attribute] === saved) ? saved : fallback);
+        for (const button of buttons) {
+            button.addEventListener('click', () => {
+                select(button.dataset[attribute]);
+                try { localStorage.setItem(`ngo-${key}`, root.dataset[key]); } catch { /* Session only. */ }
+            });
+        }
     }
-    themeButton.hidden = false;
-    updateLabel();
-    themeButton.addEventListener('click', () => {
-        root.dataset.theme = nextTheme();
-        updateLabel();
-        try { localStorage.setItem('ngo-theme', root.dataset.theme); } catch { /* Session only. */ }
+}
+for (const menu of document.querySelectorAll('.account details')) {
+    document.addEventListener('click', event => {
+        if (!menu.contains(event.target)) menu.open = false;
+    });
+    menu.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            menu.open = false;
+            menu.querySelector('summary').focus();
+        }
     });
 }
 

@@ -70,6 +70,7 @@ public class PollService {
         jdbc.query("""
                 SELECT f.option_id,f.file_id FROM vote_option_file f JOIN vote_option o USING(option_id)
                 JOIN post_file pf ON pf.post_id=o.vote_id AND pf.file_id=f.file_id
+                JOIN file media ON media.file_id=f.file_id AND NOT media.blocked
                 WHERE o.vote_id=? ORDER BY f.sort_order
                 """, (RowCallbackHandler) rs -> {
             images.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(rs.getLong(2));

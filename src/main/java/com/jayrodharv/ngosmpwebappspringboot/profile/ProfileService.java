@@ -39,6 +39,17 @@ public class ProfileService {
     }
 
     @Transactional
+    public void updatePicture(int owner, byte[] portrait) {
+        Long photo = portrait == null ? null : media.storePortrait(owner, portrait);
+        int rows = jdbc.update("""
+                UPDATE user u SET pfp_image_id=?, updated_by=?
+                WHERE u.user_id=? AND u.status='ACTIVE'
+                  AND NOT EXISTS (SELECT 1 FROM system_user WHERE user_id=u.user_id)
+                """, photo, owner, owner);
+        if (rows == 0) player(owner);
+    }
+
+    @Transactional
     public void update(int owner, ProfileForm form, byte[] portrait) {
         Long photo = portrait == null ? null : media.storePortrait(owner, portrait);
         // Preserve the current picture when editing only text, including across tabs.

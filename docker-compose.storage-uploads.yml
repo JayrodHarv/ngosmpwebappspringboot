@@ -1,0 +1,8 @@
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ${PORTAL_UPLOAD_DIR:?Missing uploads directory}
+        target: /app/uploads
+        bind:
+          create_host_path: false

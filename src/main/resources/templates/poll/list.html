@@ -5,7 +5,7 @@
 <body>
 <main layout:fragment="content" class="wrap poll-list">
     <div class="heading split">
-        <div><h1>Community votes</h1><p>Help decide what happens next on No Go Outside.</p></div>
+        <div><h1>Server votes</h1><p>Help decide what happens next on No Go Outside.</p></div>
         <a class="btn green" href="/posts/new?type=vote" sec:authorize="hasAuthority('VOTE_CREATE') and hasAuthority('VOTE_EDIT_OWN') and hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')">Create vote</a>
     </div>
     <nav class="poll-tabs" aria-label="Voting status">

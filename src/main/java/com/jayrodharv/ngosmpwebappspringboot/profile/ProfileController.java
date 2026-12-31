@@ -68,4 +68,25 @@ public class ProfileController {
         model.addAttribute("player", model.getAttribute("viewer"));
         return "profile/edit";
     }
+
+    @PostMapping("/profile/picture")
+    @PreAuthorize("hasAuthority('USER_EDIT_OWN')")
+    public String picture(@AuthenticationPrincipal CustomUserDetails user,
+                          @RequestParam(required = false) MultipartFile picture,
+                          @RequestParam(defaultValue = "false") boolean removePicture,
+                          RedirectAttributes flash) {
+        int owner = user.getUserId();
+        boolean supplied = picture != null && !picture.isEmpty();
+        if (removePicture == supplied) {
+            flash.addFlashAttribute("error", "Select a picture or choose Remove picture.");
+        } else {
+            try {
+                profiles.updatePicture(owner, removePicture ? null : Portrait.normalize(picture));
+                flash.addFlashAttribute("success", removePicture ? "Picture removed." : "Profile picture updated.");
+            } catch (IOException | IllegalArgumentException ex) {
+                flash.addFlashAttribute("error", "Choose a valid PNG or JPEG up to 5 MB and 16 megapixels.");
+            }
+        }
+        return "redirect:/players/" + owner;
+    }
 }

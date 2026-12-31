@@ -8,7 +8,8 @@
 <body>
 <main layout:fragment="content" class="wrap staff">
     <nav th:replace="~{admin/shared :: nav('dashboard')}"></nav>
-    <h1>Community overview</h1>
+    <h1>Server overview</h1>
+    <a class="btn" th:if="${manageUploads}" href="/admin/uploads">Manage uploads</a>
     <div class="metrics">
         <div class="panel"><span>Players</span><strong th:text="${stats.players}"></strong></div>
         <div class="panel"><span>Published posts</span><strong th:text="${stats.published}"></strong></div>

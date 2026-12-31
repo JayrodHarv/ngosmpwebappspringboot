@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<html lang="en" data-theme="dark" data-accent="purple" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,10 +10,8 @@
     <script>
         try {
             if (localStorage.getItem('ngo-theme') === 'light') document.documentElement.dataset.theme = 'light';
+            document.documentElement.dataset.accent = localStorage.getItem('ngo-accent') || 'purple';
         } catch { /* Private browsing may block storage. */ }
-        // Pick one world screenshot before CSS loads; keep it stable while reading.
-        const sceneNumber = 1 + Math.floor(Math.random() * 12);
-        document.documentElement.style.setProperty('--world-scene', `url('/images/world/${sceneNumber}.webp')`);
     </script>
     <link rel="stylesheet" href="/css/main.css">
     <link rel="stylesheet" href="/css/profile.css">

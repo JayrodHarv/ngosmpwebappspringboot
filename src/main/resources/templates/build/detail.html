@@ -13,7 +13,7 @@
 
     <!-- ── Back link ───────────────────────────────────────────────────── -->
     <a th:href="@{/builds}" class="btn btn-sm btn-outline-secondary mb-3">
-        <i class="bi bi-arrow-left me-1"></i>All Builds
+        All Builds
     </a>
 
     <div class="row g-4">
@@ -69,7 +69,7 @@
             <!-- ── Add Image Form ──────────────────────────────────────── -->
             <div class="card mt-3">
                 <div class="card-header fw-semibold">
-                    <i class="bi bi-cloud-upload me-1"></i>Add Image
+                    Add Image
                 </div>
                 <div class="card-body">
                     <form th:action="@{/builds/{id}/images/add(id=${build.buildId})}"
@@ -92,7 +92,7 @@
                         </div>
                         <div class="col-auto">
                             <button type="submit" class="btn btn-sm btn-primary">
-                                <i class="bi bi-upload me-1"></i>Upload
+                                Upload
                             </button>
                         </div>
                     </form>

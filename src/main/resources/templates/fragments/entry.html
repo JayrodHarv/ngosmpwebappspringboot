@@ -14,9 +14,9 @@
         <div class="tags"><span th:each="label : ${post.labels()}" th:text="${label}"></span></div>
         <div class="byline"><a th:replace="~{fragments/player :: author(${post})}"></a> ·
             <time th:text="${#temporals.format(drafts ? post.updatedAt : post.publishedAt, 'MMM d, yyyy')}"></time>
-            <a th:unless="${drafts}" class="comment-link" th:href="${url + '#comments'}">
+            <a th:unless="${drafts}" class="comment-link" th:href="${url + '#comments'}" th:attr="aria-label=|${post.commentCount} comments|">
                 <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#messages-square"></use></svg>
-                <span th:text="${post.commentCount + (post.commentCount == 1 ? ' comment' : ' comments')}"></span>
+                <span th:text="${post.commentCount}"></span>
             </a>
         </div>
         <details class="remove-post" th:if="${drafts}" sec:authorize="hasAuthority('POST_DELETE_OWN')">
