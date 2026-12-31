@@ -1,59 +1,35 @@
-# Loaded explicitly, never automatically:
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
-#
-# Credentials come from files in ./secrets/, mounted into the containers at
-# /run/secrets/<name>. This keeps passwords out of `docker inspect`, process
-# environment dumps, and shell history — see secrets/README.md for setup.
+# Always merge with docker-compose.yaml via scripts/portal.
+x-logging: &logging
+  driver: local
+  options: {max-size: "10m", max-file: "5"}
 
 services:
   mariadb:
+    logging: *logging
     environment:
       MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+      MARIADB_ROOT_HOST: localhost
       MARIADB_DATABASE: smpdb
       MARIADB_USER: smpdb_app
       MARIADB_PASSWORD_FILE: /run/secrets/db_app_password
-    secrets:
-      - db_root_password
-      - db_app_password
-    ports:
-      # Open to your LAN so DBeaver on other machines can connect directly.
-      # The MariaDB image auto-grants smpdb_app full privileges on smpdb,
-      # so those are the credentials you use in DBeaver too — same account
-      # as the app, full read/write, nothing extra to set up.
-      #
-      # This is safe as long as port 3306 is NOT forwarded through your
-      # router to the internet, and your server's firewall restricts it
-      # to your LAN subnet (see README).
-      - "3306:3306"
+    secrets: [db_root_password, db_app_password]
 
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    logging: *logging
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-18080}:8080"
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb:3306/smpdb
       SPRING_DATASOURCE_USERNAME: smpdb_app
-      SPRING_DATASOURCE_PASSWORD_FILE: /run/secrets/db_app_password
-      SPRING_FLYWAY_BASELINE_ON_MIGRATE: "true"
-      # IMPORTANT — set this once, deliberately, based on your actual prod state:
-      #   - Brand new prod database, never had data: use "0" (same as dev —
-      #     V1__initial_schema.sql will actually run and build the schema).
-      #   - Prod database already has tables from the old init-db/ approach:
-      #     use "1" — this tells Flyway "V1 is already applied, don't
-      #     re-run CREATE TABLE against tables that already exist," and it
-      #     starts applying from V2 onward. Get this wrong in this
-      #     direction (using "0" on an existing database) and V1 will try
-      #     to CREATE TABLE on tables that already exist and fail loudly,
-      #     which is the safe failure mode — it won't silently corrupt data.
-      SPRING_FLYWAY_BASELINE_VERSION: "1"
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
       LOG_PATH: /app/logs
     secrets:
-      - db_app_password
-    deploy:
-      resources:
-        limits:
-          memory: 768M
+      - source: db_app_password
+        target: spring.datasource.password
+    mem_limit: 768m
 
 secrets:
   db_root_password:

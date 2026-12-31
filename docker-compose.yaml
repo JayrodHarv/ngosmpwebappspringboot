@@ -31,8 +31,6 @@ services:
         condition: service_healthy
     networks:
       - smpdb_net
-    ports:
-      - "8080:8080"
     volumes:
       - app_logs:/app/logs
       - post_uploads:/app/uploads

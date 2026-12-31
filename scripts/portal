@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+files=(-f docker-compose.yaml -f docker-compose.prod.yml)
+if [[ -f .portal-proxy ]]; then files+=(-f docker-compose.proxy.yml); fi
+compose() {
+    docker compose -p smp-portal "${files[@]}" "$@"
+}
+case ${1:-} in
+    init)
+        umask 077
+        mkdir secrets
+        for key in db_root_password db_app_password; do
+            openssl rand -hex 32 > "secrets/$key.txt"
+            # Compose bind-mounts individual files into non-root containers.
+            chmod 444 "secrets/$key.txt"
+        done
+        ;;
+    admin)
+        id=$(compose ps -q mariadb)
+        [[ -n $id ]] || { echo "MariaDB is down" >&2; exit 1; }
+        NGO_DB_CONTAINER=$id scripts/make-admin.sh "${2:-}"
+        ;;
+    db)
+        compose exec mariadb sh -ec '
+            export MYSQL_PWD="$(cat "$MARIADB_PASSWORD_FILE")"
+            exec mariadb --default-character-set=utf8mb4 -u "$MARIADB_USER" "$MARIADB_DATABASE"
+        '
+        ;;
+    backup)
+        umask 077
+        dir="backups/$(date -u +%Y%m%dT%H%M%SZ)"
+        mkdir -p backups
+        mkdir "$dir.partial"
+        [[ -n $(compose ps --status running -q app) ]] || { echo "App must be running" >&2; exit 1; }
+        compose stop app
+        trap 'compose start app' EXIT
+        compose exec -T mariadb sh -ec '
+            export MYSQL_PWD="$(cat "$MARIADB_ROOT_PASSWORD_FILE")"
+            exec mariadb-dump -uroot --single-transaction --routines --events --triggers smpdb
+        ' | gzip > "$dir.partial/db.sql.gz"
+        mkdir "$dir.partial/uploads"
+        compose cp app:/app/uploads/. "$dir.partial/uploads/"
+        gzip -t "$dir.partial/db.sql.gz"
+        mv "$dir.partial" "$dir"
+        echo "Saved $dir"
+        ;;
+    *) compose "$@" ;;
+esac

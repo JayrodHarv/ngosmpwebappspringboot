@@ -6,6 +6,11 @@ target/
 
 # Logs
 logs/
+/secrets/
+/backups/
+/uploads/
+/.env
+/.portal-proxy
 
 
 ### STS ###

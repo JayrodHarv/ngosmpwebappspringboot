@@ -1,0 +1,10 @@
+services:
+  app:
+    networks:
+      portal_proxy:
+        aliases: [smp-portal-web]
+
+networks:
+  portal_proxy:
+    external: true
+    name: smp-portal-proxy

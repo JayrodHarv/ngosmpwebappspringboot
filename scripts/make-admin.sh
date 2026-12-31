@@ -5,6 +5,9 @@ container=${NGO_DB_CONTAINER:-ngo-posts-mariadb-1}
 
 db() {
     docker exec -i "$container" sh -c '
+        if [ -n "$MARIADB_PASSWORD_FILE" ]; then
+            MARIADB_PASSWORD=$(cat "$MARIADB_PASSWORD_FILE") || exit 1
+        fi
         export MYSQL_PWD="$MARIADB_PASSWORD"
         exec mariadb --no-defaults --batch --skip-column-names --default-character-set=utf8mb4 \
             -u "$MARIADB_USER" "$MARIADB_DATABASE"
