@@ -1,46 +1,31 @@
 <!DOCTYPE html>
-<html lang="en"
-      xmlns:th="http://www.thymeleaf.org"
-      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html lang="en" data-theme="dark" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
 <head>
-    <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title layout:title-pattern="$CONTENT_TITLE - SMP Portal">SMP Portal</title>
-
-    <!-- Bootstrap 5 -->
-    <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
-    <!-- Bootstrap Icons -->
-    <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"/>
-    <!-- Custom styles -->
-    <link rel="stylesheet" th:href="@{/css/main.css}"/>
-
-    <!-- Per-page head additions (scripts, extra styles) -->
-    <th:block layout:fragment="head"/>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf?.token}">
+    <meta name="_csrf_header" th:content="${_csrf?.headerName}">
+    <title layout:title-pattern="$CONTENT_TITLE · No Go Outside">No Go Outside</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="/images/NoGoOutsideWebsiteIcon.png">
+    <script>
+        try {
+            if (localStorage.getItem('ngo-theme') === 'light') document.documentElement.dataset.theme = 'light';
+        } catch { /* Private browsing may block storage. */ }
+        // Pick one world screenshot before CSS loads; keep it stable while reading.
+        const sceneNumber = 1 + Math.floor(Math.random() * 12);
+        document.documentElement.style.setProperty('--world-scene', `url('/images/world/${sceneNumber}.webp')`);
+    </script>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/profile.css">
+    <script src="/js/portal.js" defer></script>
+    <link rel="stylesheet" href="/css/polls.css">
+    <script src="/js/polls.js" defer></script>
+    <script src="/js/media.js" defer></script>
 </head>
-<body class="d-flex flex-column min-vh-100">
-
-    <!-- ── Navbar ─────────────────────────────────────────────────────────── -->
-    <th:block th:replace="~{fragments/navbar :: navbar}"/>
-
-    <!-- ── Flash Messages ────────────────────────────────────────────────── -->
-    <div class="container mt-3">
-        <th:block th:replace="~{fragments/alerts :: alerts}"/>
-    </div>
-
-    <!-- ── Main Content ───────────────────────────────────────────────────── -->
-    <main layout:fragment="content" class="container my-4 flex-grow-1">
-        
-    </main>
-
-    <!-- ── Footer ────────────────────────────────────────────────────────── -->
-    <th:block th:replace="~{fragments/footer :: footer}"/>
-
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- Per-page scripts -->
-    <th:block layout:fragment="scripts"/>
+<body>
+    <header th:replace="~{fragments/navbar :: navbar}"></header>
+    <div th:replace="~{fragments/alerts :: alerts}"></div>
+    <main layout:fragment="content"></main>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
+<head><title>Votes</title></head>
+<body>
+<main layout:fragment="content" class="wrap poll-list">
+    <div class="heading split">
+        <div><h1>Community votes</h1><p>Help decide what happens next on No Go Outside.</p></div>
+        <a class="btn green" href="/posts/new?type=vote" sec:authorize="hasAuthority('VOTE_CREATE') and hasAuthority('VOTE_EDIT_OWN') and hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')">Create vote</a>
+    </div>
+    <nav class="poll-tabs" aria-label="Voting status">
+        <a th:each="key : ${ {'active','pending','concluded'} }" th:href="@{/votes(tab=${key})}"
+           th:attr="aria-current=${tab == key ? 'page' : null}" th:text="${#strings.capitalize(key)}"></a>
+        <a sec:authorize="hasAuthority('POST_EDIT_OWN') and hasAuthority('VOTE_EDIT_OWN')" href="/votes?tab=drafts"
+           th:attr="aria-current=${tab == 'drafts' ? 'page' : null}">My drafts</a>
+    </nav>
+    <section class="panel padded" th:if="${polls.items.isEmpty()}">
+        <h2 th:text="${tab == 'drafts' ? 'No vote drafts' : 'No ' + tab + ' votes'}"></h2>
+        <p th:if="${tab == 'active'}">Check Pending for upcoming votes or Concluded for results.</p>
+    </section>
+    <article th:each="poll : ${polls.items}" class="panel padded poll-card">
+        <div class="split"><span class="badge" th:text="${tab == 'drafts' ? 'Draft' : tab}"></span>
+            <small th:text="|${poll.options} options · ${poll.voters} ${poll.voters == 1 ? 'voter' : 'voters'}|"></small></div>
+        <h2><a th:href="${tab == 'drafts' ? '/posts/' + poll.id + '/edit' : '/posts/' + poll.id + '#ballot'}"
+               th:text="${poll.title.isBlank() ? 'Untitled vote' : poll.title}"></a></h2>
+        <p>By <b th:text="${poll.author}"></b>
+            <span th:if="${tab == 'pending'}"> · Opens <time class="utc" th:text="${poll.start}"></time></span>
+            <span th:if="${tab != 'pending' and poll.end != null}"> · [[${tab == 'concluded' ? 'Closed' : 'Closes'}]] <time class="utc" th:text="${poll.end}"></time></span>
+        </p>
+    </article>
+    <nav class="split" aria-label="Vote pages">
+        <a th:if="${polls.number > 1}" th:href="@{/votes(tab=${tab},page=${polls.number - 1})}">Previous</a>
+        <a th:if="${polls.more}" th:href="@{/votes(tab=${tab},page=${polls.number + 1})}">Next</a>
+    </nav>
+</main>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<section th:fragment="options" id="poll-editor" class="panel padded">
+    <h2>Vote options</h2>
+    <p>Use the post title as your question. Add 2–20 choices and attach images in Step 3.</p>
+    <p th:if="${pollError}" class="notice danger" role="alert" th:text="${pollError}"></p>
+    <div class="choices">
+        <fieldset th:each="choice : ${pollDraft.choices}" class="choice-editor">
+            <legend>Option</legend>
+            <label>Name<input name="choiceTitle" maxlength="255" th:value="${choice.title}"></label>
+            <label>Description (optional)<textarea name="choiceDescription" rows="2" maxlength="2000" th:text="${choice.description}"></textarea></label>
+            <input th:each="image : ${choice.images}" type="hidden" class="saved-image" th:value="${image}">
+            <button class="remove-choice" type="button">Remove option</button>
+        </fieldset>
+    </div>
+    <template id="blank-choice">
+        <fieldset class="choice-editor">
+            <legend>Option</legend>
+            <label>Name<input name="choiceTitle" maxlength="255" placeholder="Option name"></label>
+            <label>Description (optional)<textarea name="choiceDescription" rows="2" maxlength="2000"></textarea></label>
+            <button class="remove-choice" type="button">Remove option</button>
+        </fieldset>
+    </template>
+    <button class="btn add-choice" type="button">+ Add option</button>
+    <label for="maxSelections">Maximum choices per player</label>
+    <input type="number" min="1" max="20" id="maxSelections" name="maxSelections" th:value="${pollDraft.maxSelections}">
+    <p>Use 1 for a single choice. Leave either date blank to start immediately or close manually.</p>
+    <div class="poll-dates">
+        <label>Opens<input type="datetime-local" name="startAt" th:value="${pollDraft.startAt}"></label>
+        <label>Closes<input type="datetime-local" name="endAt" th:value="${pollDraft.endAt}"></label>
+    </div>
+    <small id="poll-zone">Times in UTC</small>
+</section>

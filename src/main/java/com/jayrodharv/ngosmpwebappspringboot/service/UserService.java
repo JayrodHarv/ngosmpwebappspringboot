@@ -1,96 +1,184 @@
 package com.jayrodharv.ngosmpwebappspringboot.service;
 
+import com.jayrodharv.ngosmpwebappspringboot.config.CustomUserDetails;
 import com.jayrodharv.ngosmpwebappspringboot.dao.UserDAO;
-import com.jayrodharv.ngosmpwebappspringboot.model.User;
-import com.jayrodharv.ngosmpwebappspringboot.model.UserVM;
-
+import com.jayrodharv.ngosmpwebappspringboot.dto.RoleDTO;
+import com.jayrodharv.ngosmpwebappspringboot.dto.user.UserAccountDTO;
+import com.jayrodharv.ngosmpwebappspringboot.dto.user.UserDTO;
+import com.jayrodharv.ngosmpwebappspringboot.dto.user.UserLoginDTO;
+import com.jayrodharv.ngosmpwebappspringboot.dto.user.UserProfileDTO;
+import com.jayrodharv.ngosmpwebappspringboot.model.Permission;
+import com.jayrodharv.ngosmpwebappspringboot.pagination.PageRequest;
+import com.jayrodharv.ngosmpwebappspringboot.pagination.PageResult;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import lombok.AllArgsConstructor;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
-
-/**
- * Handles user lifecycle operations and implements UserDetailsService
- * so Spring Security can authenticate against the smpdb User table.
- */
 @Service
+@AllArgsConstructor
 public class UserService implements UserDetailsService {
 
-    private final UserDAO       userDao;
-    private final PasswordEncoder encoder;
+    private final UserDAO           userDao;
+    private final PasswordEncoder   passwordEncoder;
+    private final AuthorizationService auth;
 
-    public UserService(UserDAO userDao, PasswordEncoder encoder) {
-        this.userDao = userDao;
-        this.encoder = encoder;
-    }
+    // ─────────────────────────────────────────────
+    // SPRING SECURITY
+    // ─────────────────────────────────────────────
 
-    // ── Spring Security ───────────────────────────────────────────────────────
-
-    /**
-     * Called by Spring Security on every login attempt.
-     * Loads the user by email (UserID), wraps their RoleID as a granted authority.
-     */
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        User user = userDao.findById(email)
-                .orElseThrow(() -> new UsernameNotFoundException("No user: " + email));
 
-        if (user.isLocked()) {
-            throw new LockedException("Account is locked: " + email);
+        UserLoginDTO user = userDao.loginUser(email);
+
+        if (user == null) {
+            throw new UsernameNotFoundException("Account not found");
         }
 
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getUserId())
-                .password(user.getPassword())
-                .authorities(new SimpleGrantedAuthority("ROLE_" + user.getRoleId()))
-                .accountLocked(user.isLocked())
-                .disabled(user.isInactive())
-                .build();
+        if (!"ACTIVE".equalsIgnoreCase(user.status())) {
+            throw new LockedException("Account is not active");
+        }
+
+        return principal(user.userId(), email, user.displayName(), user.passwordHash());
     }
 
-    // ── CRUD ──────────────────────────────────────────────────────────────────
-
-    public List<User> findAll() { return userDao.findAll(); }
-
-    public Optional<User> findById(String userId) { return userDao.findById(userId); }
-
-    public Optional<UserVM> findViewModel(String userId) {
-        return userDao.findViewModelById(userId);
+    /** Refresh by immutable account ID, without retrieving a password hash. */
+    public CustomUserDetails refresh(CustomUserDetails user) {
+        String name = userDao.activeName(user.getUserId());
+        if (name == null) throw new LockedException("Account unavailable");
+        var current = principal(user.getUserId(), user.getUsername(), name, "");
+        current.eraseCredentials();
+        return current;
     }
 
-    public void register(String email, String displayName, String rawPassword) {
-        userDao.insert(email, encoder.encode(rawPassword), displayName);
+    private CustomUserDetails principal(int userId, String email, String displayName, String passwordHash) {
+
+        // ── LOAD PERMISSIONS (SPRING SECURITY AUTHORITY SOURCE)
+        Set<Permission> permissions = userDao.getUserPermissions(userId)
+            .stream()
+            .map(dto -> Permission.valueOf(dto.name()))
+            .collect(Collectors.toSet());
+
+        List<SimpleGrantedAuthority> authorities = 
+            permissions.stream()
+                .map(p -> new SimpleGrantedAuthority(p.name()))
+                .toList();
+
+        Set<RoleDTO> roles = userDao.getUserRoles(userId)
+            .stream()
+            .collect(Collectors.toSet());
+
+        return new CustomUserDetails(
+            email,
+            displayName,
+            passwordHash,
+            authorities,
+            userId,
+            permissions,
+            roles
+        );
     }
 
-    public void update(User user) { userDao.update(user); }
+    // ─────────────────────────────────────────────
+    // CRUD (DAO-backed)
+    // ─────────────────────────────────────────────
 
-    public void changePassword(String userId, String rawPassword) {
-        userDao.updatePassword(userId, encoder.encode(rawPassword));
+    @Transactional
+    public Integer register(String email, String displayName, String rawPassword) {
+        return userDao.registerUser(
+            email,
+            displayName,
+            passwordEncoder.encode(rawPassword)
+        );
     }
 
-    public void assignRole(String userId, String roleId) {
-        userDao.updateRole(userId, roleId);
+    public UserProfileDTO getUserProfile(CustomUserDetails actingUser, Integer userId) {
+
+        UserProfileDTO userProfile = userDao.getUserProfile(actingUser.getUserId(), userId);
+
+        boolean isOwner = actingUser.getUserId() == userProfile.userId();
+        
+        auth.requireOwnOrAll(
+            actingUser,
+            Permission.USER_VIEW_PROFILE_OWN,
+            Permission.USER_VIEW_PROFILE_ALL,
+            isOwner
+        );
+
+        return userProfile;
     }
 
-    public void ban(String userId) {
-        userDao.findById(userId).ifPresent(u -> {
-            u.setStatus("locked");
-            userDao.update(u);
-        });
+    public UserAccountDTO getUserAccount(CustomUserDetails actingUser, Integer userId) {
+
+        UserAccountDTO userAccount = userDao.getUserAccount(actingUser.getUserId(), userId);
+
+        boolean isOwner = actingUser.getUserId() == userAccount.userId();
+        
+        auth.requireOwnOrAll(
+            actingUser,
+            Permission.USER_VIEW_ACCOUNT_OWN,
+            Permission.USER_VIEW_ACCOUNT_ALL,
+            isOwner
+        );
+
+        return userAccount;
     }
 
-    public void delete(String userId) { userDao.deleteById(userId); }
+    public PageResult<UserDTO> getUsers(CustomUserDetails actingUser, PageRequest request) {
 
-    /** Stamp the last-logged-in time after successful auth. */
-    public void recordLogin(String userId) {
-        userDao.findById(userId).ifPresent(u -> {
-            u.setLastLoggedIn(LocalDateTime.now());
-            userDao.update(u);
-        });
+        auth.requirePermission(actingUser, Permission.USER_LIST_VIEW);
+
+        List<UserDTO> users = userDao.getUsers(
+            actingUser.getUserId(),
+            request
+        );
+
+        int totalItems = userDao.countUsers();
+
+        return PageResult.of(
+            users,
+            request,
+            totalItems
+        );
+    }
+
+    public void updateUser(
+        CustomUserDetails actingUser,
+        Integer userId,
+        String displayName,
+        Integer pfpImageId) {
+
+        userDao.updateUser(actingUser.getUserId(), userId, displayName, pfpImageId);
+    }
+
+    public void deleteUser(CustomUserDetails actingUser, Integer userId) {
+        userDao.deleteUser(actingUser.getUserId(), userId);
+    }
+
+    // ─────────────────────────────────────────────
+    // BUSINESS ACTIONS
+    // ─────────────────────────────────────────────
+
+    public void changePassword(CustomUserDetails actingUser, String email, String rawPassword) {
+        // you don’t currently have a DAO method for this
+        // either add stored procedure OR extend DAO
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
+
+    public void banUser(CustomUserDetails actingUser, Integer userId) {
+        
+        auth.requirePermission(
+            actingUser,
+            Permission.USER_LOCK
+        );
+
+        userDao.banUser(actingUser.getUserId(), userId);
     }
 }

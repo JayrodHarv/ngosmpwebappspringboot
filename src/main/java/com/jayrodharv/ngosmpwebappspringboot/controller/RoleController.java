@@ -2,12 +2,14 @@ package com.jayrodharv.ngosmpwebappspringboot.controller;
 
 import com.jayrodharv.ngosmpwebappspringboot.model.Role;
 import com.jayrodharv.ngosmpwebappspringboot.service.RoleService;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+@Profile("legacy")
 @Controller
 @RequestMapping("/roles")
 @PreAuthorize("hasRole('Admin')")

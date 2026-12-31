@@ -1,0 +1,19 @@
+<th:block th:fragment="story">
+    <label for="title">Title <em>*</em></label><p>Give your post a clear and descriptive title.</p>
+    <input th:field="*{title}" maxlength="255" placeholder="Enter a title…">
+    <small class="counter"></small><p class="danger" th:errors="*{title}"></p>
+    <label for="body">Description <em>*</em></label><p>Describe your post. Both fields are required to publish.</p>
+    <textarea th:field="*{body}" maxlength="50000" rows="7" placeholder="Write your description…"></textarea>
+    <small class="counter"></small><p class="danger" th:errors="*{body}"></p>
+</th:block>
+
+<th:block th:fragment="details(type)">
+    <div class="build-fields" th:if="${type == 'build'}">
+        <div><label for="x">Coordinates</label><p>Where is this build located?</p>
+            <div class="row"><input type="number" placeholder="X" aria-label="X" th:field="*{x}"><input type="number" placeholder="Y" aria-label="Y" th:field="*{y}"><input type="number" placeholder="Z" aria-label="Z" th:field="*{z}"></div>
+            <p class="danger" th:if="${#fields.hasErrors('x') or #fields.hasErrors('y') or #fields.hasErrors('z')}">Check the coordinates.</p></div>
+        <div><label for="dateBuilt">Date Built</label><p>When was this built?</p><input type="date" th:field="*{dateBuilt}"><p class="danger" th:if="${#fields.hasErrors('dateBuilt')}">Check the date.</p></div>
+    </div>
+    <label for="tags">Tags</label><p>Separate up to 10 tags with commas.</p>
+    <input th:field="*{tags}" placeholder="Medieval, Harbor, Survival"><p class="danger" th:errors="*{tags}"></p>
+</th:block>

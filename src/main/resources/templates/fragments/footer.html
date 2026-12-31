@@ -1,34 +1,14 @@
-<!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<body>
-
-<!--
-  Fragment: footer
-  Usage: th:replace="~{fragments/footer :: footer}"
--->
-<footer th:fragment="footer" class="bg-dark text-secondary py-3 mt-auto">
-    <div class="container text-center small">
-        <span>&copy; 2026 SMP Portal</span>
+<footer th:fragment="footer">
+    <div class="wrap">
+        <div><a th:replace="~{fragments/navbar :: brand}"></a>
+            <p>A community of builders and explorers, one block at a time.</p></div>
+        <div><b>Community</b><a href="/feed">All posts</a><a href="/feed?type=build">Builds</a><a href="/feed?type=discussion">Discussions</a></div>
+        <div><b>Explore</b><a href="/feed?type=history">World history</a><a href="/feed?type=lore">Lore</a><a href="/feed?type=guide">Guides</a></div>
+        <div><b>Your account</b>
+            <a href="/auth/login" sec:authorize="isAnonymous()">Sign in</a><a href="/auth/register" sec:authorize="isAnonymous()">Join the community</a>
+            <a href="/profile/edit" sec:authorize="hasAuthority('USER_EDIT_OWN')">Edit profile</a>
+            <a href="/posts/new" sec:authorize="hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')">Create post</a><a href="/posts/drafts" sec:authorize="hasAuthority('POST_EDIT_OWN')">My drafts</a>
+        </div>
+        <small>© 2026 No Go Outside SMP Community</small>
     </div>
 </footer>
-
-<!--
-  Fragment: pagination
-  Usage: th:replace="~{fragments/footer :: pagination(baseUrl='/builds', page=${page})}"
-  Renders simple prev/next buttons. Add total-page awareness when your SP returns a count.
--->
-<div th:fragment="pagination(baseUrl, page)" class="d-flex justify-content-center gap-2 mt-4">
-    <a th:if="${page > 0}"
-       th:href="@{${baseUrl}(page=${page - 1})}"
-       class="btn btn-outline-secondary btn-sm">
-        <i class="bi bi-chevron-left"></i> Prev
-    </a>
-    <span class="btn btn-secondary btn-sm disabled" th:text="'Page ' + (${page} + 1)"></span>
-    <a th:href="@{${baseUrl}(page=${page + 1})}"
-       class="btn btn-outline-secondary btn-sm">
-        Next <i class="bi bi-chevron-right"></i>
-    </a>
-</div>
-
-</body>
-</html>

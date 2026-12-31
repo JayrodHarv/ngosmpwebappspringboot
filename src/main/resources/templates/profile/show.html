@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
+<head><title th:text="${player.displayName}">Player</title></head>
+<body>
+<main layout:fragment="content" class="wrap profile">
+    <section class="panel">
+        <img class="banner" th:src="@{/images/world/{n}.webp(n=${player.banner})}" alt="">
+        <div class="padded">
+            <div class="split identity">
+                <span th:replace="~{fragments/player :: avatar(${player.id}, ${player.displayName}, ${player.avatarId})}"></span>
+                <a class="btn" href="/profile/edit" th:if="${viewer != null and viewer.id == player.id}"
+                   sec:authorize="hasAuthority('USER_EDIT_OWN')">Edit profile</a>
+            </div>
+            <h1 th:text="${player.displayName}"></h1>
+            <p><span th:if="${!player.minecraftName.isEmpty()}">Minecraft: <b th:text="${player.minecraftName}"></b> · </span>
+                Joined <span th:text="${#temporals.format(player.joined, 'MMMM yyyy')}"></span></p>
+            <p class="prose" th:if="${!player.bio.isEmpty()}" th:text="${player.bio}"></p>
+        </div>
+    </section>
+    <section class="panel padded recent">
+        <h2>Recent posts</h2>
+        <p th:if="${recent.isEmpty()}">No published posts yet.</p>
+        <a th:each="item : ${recent}" class="split" th:href="@{/posts/{id}(id=${item.id})}">
+            <b th:text="${item.title}"></b><small th:text="${#temporals.format(item.published, 'MMM d, yyyy')}"></small>
+        </a>
+    </section>
+</main>
+</body>
+</html>

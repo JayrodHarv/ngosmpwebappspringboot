@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
+<head>
+    <title>Admin dashboard</title>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<main layout:fragment="content" class="wrap staff">
+    <nav th:replace="~{admin/shared :: nav('dashboard')}"></nav>
+    <h1>Community overview</h1>
+    <div class="metrics">
+        <div class="panel"><span>Players</span><strong th:text="${stats.players}"></strong></div>
+        <div class="panel"><span>Published posts</span><strong th:text="${stats.published}"></strong></div>
+        <div class="panel"><span>Comments</span><strong th:text="${stats.comments}"></strong></div>
+        <div class="panel"><span>Media files</span><strong th:text="${stats.files}"></strong></div>
+        <div class="panel"><span>Locked accounts</span><strong th:text="${stats.locked}"></strong></div>
+        <div class="panel"><span>Drafts</span><strong th:text="${stats.drafts}"></strong></div>
+        <div class="panel"><span>Roles</span><strong th:text="${stats.roles}"></strong></div>
+        <div class="panel"><span>Permissions</span><strong th:text="${stats.permissions}"></strong></div>
+        <div class="panel"><span>Media size · MiB</span><strong th:text="${stats.mib}"></strong></div>
+    </div>
+    <section class="panel padded">
+        <h2>Latest published posts</h2>
+        <p th:if="${posts.isEmpty()}">No published posts yet.</p>
+        <a th:each="item : ${posts}" class="staff-row" th:href="|/posts/${item.post_id}|">
+            <b th:text="${item.title}"></b><span th:text="${item.display_name}"></span>
+        </a>
+    </section>
+    <section class="panel padded" sec:authorize="hasAuthority('AUDIT_VIEW')">
+        <h2>Recent activity</h2>
+        <p th:if="${activity.isEmpty()}">No recent changes.</p>
+        <div th:each="entry : ${activity}" class="staff-row">
+            <div><b th:text="${entry.event}"></b><p th:text="|${entry.table_name} #${entry.record_id} · ${entry.display_name}|"></p></div>
+            <small th:text="${entry.changed_at}"></small>
+        </div>
+    </section>
+</main>
+</body>
+</html>

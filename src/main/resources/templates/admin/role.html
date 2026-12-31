@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
+<head>
+    <title>Role details</title>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<main layout:fragment="content" class="wrap staff">
+    <nav th:replace="~{admin/shared :: nav('role')}"></nav>
+    <h1 th:text="${role.name}"></h1>
+    <section class="panel padded">
+        <p th:text="${role.description}"></p>
+        <p th:text="|${role.members} players · ${role.grants} permissions|"></p>
+        <p th:unless="${editable}">This role is protected.</p>
+        <div th:if="${editable}" sec:authorize="hasAuthority('ROLE_EDIT')">
+            <form th:replace="~{admin/shared :: roleForm(${role})}"></form>
+        </div>
+        <details th:if="${editable and role.members == 0}" sec:authorize="hasAuthority('ROLE_DELETE')">
+            <summary class="danger">Delete role</summary>
+            <form method="post" th:action="|/admin/roles/${role.id}/delete|"><button class="btn danger">Confirm deletion</button></form>
+        </details>
+    </section>
+    <section th:replace="~{admin/shared :: permissions(false, |/admin/roles/${role.id}/permissions|)}"></section>
+</main>
+</body>
+</html>

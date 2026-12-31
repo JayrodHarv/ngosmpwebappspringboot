@@ -1,0 +1,18 @@
+<section th:fragment="editor(id)" class="media-editor" th:attr="data-post=${id}">
+    <p sec:authorize="!hasAuthority('IMAGE_CREATE')">Your account cannot upload media.</p>
+    <div class="upload-grid" sec:authorize="hasAuthority('IMAGE_CREATE')">
+        <label class="drop" tabindex="0">
+            <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#upload"></use></svg><b>Drag &amp; drop files here</b> or <span class="btn green">Choose Files</span>
+            <small>JPG, PNG, WebP · MP4, MOV or WebM · 50 MB per file</small>
+            <input type="file" multiple hidden accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm">
+        </label>
+        <div class="tips"><b>Tips</b><ul><li>Attach up to 20 images or videos.</li><li>The first item is the cover.</li><li>Reorder files with the arrows or choose a new cover.</li><li>Uploads are saved separately from the text.</li></ul></div>
+    </div>
+    <p class="progress" role="status"></p>
+    <p class="failures" role="alert"></p>
+    <h3>Upload queue (<span class="total" th:text="${attachments.size()}"></span>/20)</h3>
+    <div class="queue">
+        <div th:each="file : ${attachments}" th:attr="data-id=${file.id},data-name=${file.name},data-mime=${file.mime},data-bytes=${file.bytes}"></div>
+    </div>
+    <noscript>Enable JavaScript to upload or reorder media.</noscript>
+</section>

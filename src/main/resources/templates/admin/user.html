@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
+<head>
+    <title>Player access</title>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<main layout:fragment="content" class="wrap staff">
+    <nav th:replace="~{admin/shared :: nav('user')}"></nav>
+    <h1 th:text="${player.name}"></h1>
+    <section class="panel padded">
+        <div class="staff-row">
+            <div><b th:text="|Player #${player.id} · ${player.status}|"></b>
+                <p th:unless="${editable}">This account is read-only for you.</p></div>
+            <form method="post" th:action="|/admin/users/${player.id}/status|" th:if="${editable and player.status != 'INACTIVE'}" sec:authorize="hasAuthority('USER_LOCK')">
+                <button class="btn" name="status" th:value="${player.status == 'ACTIVE' ? 'LOCKED' : 'ACTIVE'}" th:text="${player.status == 'ACTIVE' ? 'Lock account' : 'Unlock account'}"></button>
+            </form>
+        </div>
+    </section>
+    <section class="panel padded" sec:authorize="hasAuthority('ROLE_VIEW')">
+        <h2>Roles</h2>
+        <div th:each="item : ${roles}" class="staff-row" th:with="member=${assigned.contains(item.id)}">
+            <a th:href="|/admin/roles/${item.id}|" th:text="${item.name}"></a>
+            <span th:if="${member}" class="badge">Assigned</span>
+            <form method="post" th:action="|/admin/users/${player.id}/roles|" sec:authorize="hasAuthority('ROLE_ASSIGN')" th:if="${editable and assignable.contains(item.id)}">
+                <input type="hidden" name="roleId" th:value="${item.id}">
+                <label class="confirm-staff" th:if="${!member and (item.name == 'ADMIN' or item.name == 'MODERATOR')}">
+                    <input type="checkbox" required> Confirm staff access
+                </label>
+                <button class="btn" name="action" th:value="${member ? 'remove' : 'add'}" th:text="${member ? 'Revoke' : 'Assign'}"></button>
+            </form>
+        </div>
+    </section>
+    <section th:replace="~{admin/shared :: permissions(true, |/admin/users/${player.id}/permissions|)}"></section>
+</main>
+</body>
+</html>

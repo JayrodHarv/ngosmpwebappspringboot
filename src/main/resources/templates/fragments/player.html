@@ -1,0 +1,7 @@
+<span th:fragment="avatar(id, name, photo)" class="avatar" th:attr="data-player=${name}">
+    <img th:if="${photo != null}" th:src="@{/players/{id}/avatar(id=${id},v=${photo})}" alt="">
+</span>
+<a th:fragment="author(post)" class="author" th:href="@{/players/{id}(id=${post.ownerId})}">
+    <span th:replace="~{fragments/player :: avatar(${post.ownerId}, ${post.author}, ${post.avatarId})}"></span>
+    <b th:text="${post.author}"></b>
+</a>

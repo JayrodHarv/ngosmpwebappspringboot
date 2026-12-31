@@ -1,0 +1,38 @@
+# Always merge with docker-compose.yaml via scripts/portal.
+x-logging: &logging
+  driver: local
+  options: {max-size: "10m", max-file: "5"}
+
+services:
+  mariadb:
+    logging: *logging
+    environment:
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+      MARIADB_ROOT_HOST: localhost
+      MARIADB_DATABASE: smpdb
+      MARIADB_USER: smpdb_app
+      MARIADB_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets: [db_root_password, db_app_password]
+
+  app:
+    logging: *logging
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-18080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb:3306/smpdb
+      SPRING_DATASOURCE_USERNAME: smpdb_app
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+      LOG_PATH: /app/logs
+    secrets:
+      - source: db_app_password
+        target: spring.datasource.password
+    mem_limit: 768m
+
+secrets:
+  db_root_password:
+    file: ./secrets/db_root_password.txt
+  db_app_password:
+    file: ./secrets/db_app_password.txt
