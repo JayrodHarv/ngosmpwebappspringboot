@@ -102,7 +102,11 @@ address (for example `https://portal.example.org`) in the production `.env`. Kee
 secret: restrict `.env` permissions and avoid sharing expanded Compose configuration.
 Run `./scripts/portal up -d --build --wait` to apply changes.
 
-Each newly published post sends one link after the database commit. Drafts and edits stay silent.
+Each newly published post sends its link and a Discord preview after the database commit.
+The card shows the title, author, a short excerpt, post type, publication time and the cover image
+or first available unblocked image. Video-only posts use a text card. Discord must be able to fetch
+the portal's public images over HTTPS. Drafts and edits stay silent. Discord keeps its own copy
+of the preview, so later changes or removal on the portal do not update the sent message.
 Delivery is best effort; failures appear in the app logs and are not retried. Clear
 `DISCORD_WEBHOOK_URL` to disable notifications.
 
