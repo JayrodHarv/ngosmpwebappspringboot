@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
+<head><title>Community tags</title><link rel="stylesheet" href="/css/admin.css"></head>
+<body>
+<main layout:fragment="content" class="wrap staff">
+    <nav th:replace="~{admin/shared :: nav('tags')}"></nav>
+    <h1>Community tags</h1>
+    <p>Only tags on published posts are listed. Changes apply everywhere the tag is used, including drafts.</p>
+    <form class="row" action="/admin/tags" method="get">
+        <input type="search" name="q" th:value="${q}" placeholder="Search tags by name" aria-label="Search tags">
+        <button class="btn">Search</button>
+        <a th:if="${!q.isBlank()}" href="/admin/tags">Clear</a>
+    </form>
+    <section class="panel padded">
+        <p th:if="${items.isEmpty()}">No published tags found.</p>
+        <details class="tag-editor" th:each="item : ${items}" th:with="tag=${item.tag}" name="tag-editors">
+            <summary class="staff-row">
+                <span class="tag-option-pill" th:style="${tag.style()}" th:text="|#${tag.name}|"></span>
+                <small>[[${item.uses}]] published [[${item.uses == 1 ? 'post' : 'posts'}]]</small>
+                <b>Edit</b>
+            </summary>
+            <form class="role-form" method="post" th:action="|/admin/tags/${tag.id}|">
+                <input type="hidden" name="revision" th:value="${item.revision}">
+                <label>Name<input name="name" required maxlength="50" pattern="[^,]+" th:value="${tag.name}"></label>
+                <label>Description<input name="description" maxlength="255" th:value="${item.description}"></label>
+                <input type="hidden" name="color" th:value="${tag.color}">
+                <button type="button" class="btn tag-color" th:style="${tag.style()}">Change color</button>
+                <button class="btn green">Save changes</button>
+            </form>
+        </details>
+    </section>
+    <dialog th:replace="~{fragments/post-fields :: palette}"></dialog>
+</main>
+</body>
+</html>

@@ -16,11 +16,11 @@
         </select>
         <p class="danger" th:errors="*{worldId}"></p>
     </th:block>
-    <div th:if="${type == 'discussion'}">
-        <label for="eventDate">Event date (optional)</label>
-        <p>When did this happen? Leave blank to use the publication date on the timeline.</p>
-        <input type="date" th:field="*{eventDate}">
-        <p class="danger" th:if="${#fields.hasErrors('eventDate')}">Check the date.</p>
+    <div th:fragment="event">
+        <label for="eventDate">Event date and time (UTC, optional)</label>
+        <p>Set when this happened on the timeline. Leave blank to use the build or publication date for posts linked to a world.</p>
+        <input type="datetime-local" th:field="*{eventDate}" min="1000-01-01T00:00" max="9999-12-31T23:59">
+        <p class="danger" th:if="${#fields.hasErrors('eventDate')}">Check the event date and time.</p>
     </div>
     <div th:if="${type == 'world'}">
         <label for="choose-world-color">Timeline color</label>
@@ -70,7 +70,7 @@
         <p class="danger" th:errors="*{tags}"></p>
         <p class="danger" th:errors="*{tagColors}"></p>
     </div>
-    <dialog id="palette" class="panel" aria-labelledby="palette-title" th:attr="data-colors=${freeColors}">
+    <dialog th:fragment="palette" id="palette" class="panel" aria-labelledby="palette-title" th:attr="data-colors=${freeColors}">
         <h2 id="palette-title"></h2>
         <p>Only available colors are shown. Colors already used by worlds or tags are hidden, and shades are spaced apart to make them easier to tell apart.</p>
         <div class="color-grid" role="radiogroup" aria-label="Available colors"></div>

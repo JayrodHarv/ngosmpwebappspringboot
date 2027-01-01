@@ -63,7 +63,7 @@ document.querySelector('.world-filters')?.addEventListener('change', () => {
     const type = document.querySelector('#world-type').value;
     const period = document.querySelector('#world-period')?.selectedOptions[0];
     for (const entry of document.querySelectorAll('.world-posts [data-kind]')) {
-        const date = entry.dataset.date;
+        const date = entry.dataset.date.slice(0,10);
         entry.hidden = Boolean((type && entry.dataset.kind !== type) ||
             (period?.value && (date < period.value || (period.dataset.end && date > period.dataset.end))));
     }

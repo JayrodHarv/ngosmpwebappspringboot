@@ -7,7 +7,7 @@ import java.util.List;
 public record PostView(long id, String title, String body, String type, String author,
                        Long avatarId, long commentCount, long likeCount, long revision, LocalDateTime publishedAt, LocalDateTime updatedAt,
                        int ownerId, List<PostTag> labels, Integer x, Integer y, Integer z, LocalDate dateBuilt,
-                       Long worldId, String worldTitle, String worldColor, LocalDate eventDate, String color, boolean systemAuthor) {
+                       Long worldId, String worldTitle, String worldColor, LocalDateTime eventDate, String color, boolean systemAuthor) {
     public String worldStyle() {
         return PostTag.pillStyle(worldColor);
     }

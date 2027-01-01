@@ -100,9 +100,11 @@ Replace `42` with your verified player ID. Check the displayed name before typin
 
 ADMIN receives `WORLD_MANAGE`. Grant this permission only to trusted curators: combined with normal post permissions it allows creating worlds and editing **all published worlds**, including imported ones. Drafts remain private. Use **Server Timeline → Create world**, add one or more play periods, then optionally upload a landscape image in the Media step. The first unblocked image is the banner. Use the star in Manage media to change it.
 
-Players can choose a world in **Post Details** or when editing an existing post. Publish milestones as ordinary posts. Timeline order uses Date Built for builds, Event Date for discussions, and otherwise the UTC publication date. Archiving a world hides its associations without removing the linked posts.
+Players can choose a world and an optional **Event date and time (UTC)** in **Post Details** or when editing a post. Published votes have a separate **Edit event time** control that keeps the ballot locked. Event time takes precedence over Date Built and publication time. Dated posts without a world appear under **Other events**. A world's event adds a marker alongside its play periods. Archiving a world hides its associations without removing the linked posts.
 
 World colors and community tags share 294 swatches, separated by at least 0.05 in OKLab. In **Post Details**, choose a world color or type a new tag name and press Enter to pick a color. Click a new tag to change its color before saving. A saved tag keeps its color wherever it appears. Drafts reserve colors too. Archiving a world frees its swatch; removing the last active use of a tag frees that tag’s swatch. If the palette is full, reuse an existing tag or release an unused color.
+
+V13 upgrades existing event dates to midnight UTC. Under **Admin dashboard → Tags**, admins and moderators can search published community tags and edit their names, descriptions and colors. Changes apply to all linked posts and drafts. Draft-only tags stay private. Access requires `ADMIN_DASHBOARD` and `TAG_EDIT_ALL`.
 
 ### Optional Discord notifications
 

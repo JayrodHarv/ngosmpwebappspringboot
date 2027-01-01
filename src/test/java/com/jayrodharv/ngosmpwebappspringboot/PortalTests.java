@@ -45,6 +45,47 @@ class PortalTests {
     }
 
     @Test
+    void staffManageSharedTagsWithoutExposingPrivateDrafts() throws Exception {
+        var owner = member();
+        var mod = staff("MODERATOR");
+        var admin = staff("ADMIN");
+        String first = "/posts/"+draft(owner,"First");
+        String second = "/posts/"+draft(owner,"Second");
+        for (String url : List.of(first,second)) {
+            mvc.perform(post(url+"/publish").session(owner).with(csrf()).param("revision","0")
+                    .param("title","Docks").param("body","New docks").param("tags","Harbor")
+                    .param("tagColors","#004600")).andExpect(redirectedUrl(url));
+        }
+        String edit = "/posts/"+draft(owner,"Private")+"/edit";
+        mvc.perform(post(edit).session(owner).with(csrf()).param("revision","0")
+                .param("tags","Harbor,Secret").param("tagColors","#004600,#fab400")).andExpect(redirectedUrl(edit));
+        long id = jdbc.queryForObject("SELECT tag_id FROM tag WHERE name='Harbor'",Long.class);
+        String path = "/admin/tags/"+id;
+        mvc.perform(get("/admin/tags").session(owner)).andExpect(status().isForbidden());
+        mvc.perform(post(path).session(owner).with(csrf()).param("revision","0").param("name","Mine")
+                .param("color","#004600")).andExpect(status().isForbidden());
+        mvc.perform(get("/admin/tags").session(mod)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("#Harbor")))
+                .andExpect(content().string(not(containsString("Secret"))));
+        mvc.perform(post(path).session(mod).with(csrf()).param("revision","0").param("name","Port: East")
+                .param("description","Eastern docks").param("color","#aadcfa"))
+                .andExpect(redirectedUrl("/admin/tags")).andExpect(flash().attributeExists("success"));
+        for (String url : List.of(first,second)) {
+            mvc.perform(get(url)).andExpect(content().string(stringContainsInOrder("--pill:#aadcfa","#Port: East")));
+        }
+        mvc.perform(get(edit).session(owner)).andExpect(content().string(containsString("Port: East,Secret")));
+        mvc.perform(get("/admin/tags?q=East").session(admin))
+                .andExpect(content().string(containsString("Eastern docks")))
+                .andExpect(model().attribute("freeColors",containsString("#004600")));
+        mvc.perform(post(path).session(admin).with(csrf()).param("revision","0").param("name","Stale")
+                .param("color","#004600")).andExpect(flash().attributeExists("error"));
+        mvc.perform(post(path).session(admin).with(csrf()).param("revision","1").param("name","Port")
+                .param("color","#aadcfa")).andExpect(flash().attributeExists("success"));
+        mvc.perform(post(path).session(admin).with(csrf()).param("revision","2").param("name","Port")
+                .param("color","#a6bddc")).andExpect(flash().attributeExists("error"));
+    }
+
+    @Test
     void worldAndTagColorsUseOnePaletteAndSurviveEditing() throws Exception {
         var admin = staff("ADMIN");
         String edit = mvc.perform(post("/posts").with(csrf()).session(admin).param("type","world")
@@ -192,7 +233,7 @@ class PortalTests {
                     .param("title","Sample "+type).param("body","Existing text")).andExpect(redirectedUrl(postUrl));
             mvc.perform(post(postUrl+"/update").session(player).with(csrf()).param("revision","1")
                     .param("title","Sample "+type).param("body","Existing text").param("worldId",world)
-                    .param(type.equals("build")?"dateBuilt":"eventDate",type.equals("build")?"2025-03-03":"2024-07-01"))
+                    .param(type.equals("build")?"dateBuilt":"eventDate",type.equals("build")?"2025-03-03":"2024-07-01T17:30"))
                     .andExpect(redirectedUrl(postUrl));
             mvc.perform(get(postUrl)).andExpect(content().string(containsString("No Go Outside Memorial World")));
         }
@@ -204,6 +245,54 @@ class PortalTests {
         mvc.perform(get("/timeline")).andExpect(content().string(not(containsString("Sample build"))));
         mvc.perform(get("/feed?type=build")).andExpect(content().string(containsString("Sample build")))
                 .andExpect(content().string(not(containsString("No Go Outside Memorial World"))));
+    }
+
+    @Test
+    void timelineOrdersSameDayEventsByTime() throws Exception {
+        var player = member();
+        for (String time : List.of("19:30","08:15")) {
+            String url = "/posts/"+draft(player,"Meetup");
+            mvc.perform(post(url+"/publish").session(player).with(csrf()).param("revision","0")
+                    .param("title","Meetup").param("body","Gather here").param("eventDate","2024-06-02T"+time))
+                    .andExpect(redirectedUrl(url));
+        }
+        mvc.perform(get("/timeline")).andExpect(content().string(stringContainsInOrder(
+                "Other events","08:15 UTC","19:30 UTC")));
+    }
+
+    @Test
+    void eventTimeOverridesBuildDateAndCanBeCleared() throws Exception {
+        var player = member();
+        String world = jdbc.queryForObject("SELECT post_id FROM post WHERE slug='ngo-history-grontburg'",String.class);
+        String url = mvc.perform(post("/posts").session(player).with(csrf()).param("type","build"))
+                .andReturn().getResponse().getRedirectedUrl().replace("/edit","");
+        mvc.perform(post(url+"/publish").session(player).with(csrf()).param("revision","0")
+                .param("title","Dawn").param("body","Story").param("dateBuilt","2020-01-01")
+                .param("eventDate","2024-02-29T14:45")).andExpect(redirectedUrl(url));
+        mvc.perform(get("/timeline")).andExpect(content().string(stringContainsInOrder(
+                "Other events","2024-02-29T14:45","14:45 UTC","Dawn")));
+        mvc.perform(get(url+"/update").session(player)).andExpect(content().string(containsString("value=\"2024-02-29T14:45")));
+        for (int i=1;i<=2;i++) {
+            mvc.perform(post(url+"/update").session(player).with(csrf()).param("revision",""+i)
+                    .param("title","Dawn").param("body","Story").param("dateBuilt","2020-01-01").param("worldId",world)
+                    .param("eventDate",i==1?"2023-12-31T23:59":"")).andExpect(redirectedUrl(url));
+            mvc.perform(get("/posts/"+world)).andExpect(content().string(stringContainsInOrder(
+                    i==1?"2023-12-31T23:59":"2020-01-01T00:00","Dawn")));
+        }
+    }
+
+    @Test
+    void voteEventEditLeavesBallotLocked() throws Exception {
+        var author = member();
+        String url = voteDraft(author);
+        mvc.perform(pollForm(url+"/publish",author)).andExpect(redirectedUrl(url));
+        mvc.perform(get(url).session(author)).andExpect(content().string(containsString("Edit event time")));
+        mvc.perform(post(url+"/vote-event").session(member()).with(csrf()).param("revision","1")
+                .param("eventDate","2025-01-01T09:00")).andExpect(status().isForbidden());
+        mvc.perform(post(url+"/vote-event").session(author).with(csrf()).param("revision","1")
+                .param("eventDate","2025-01-01T09:00").param("title","Changed")).andExpect(redirectedUrl(url));
+        mvc.perform(get(url)).andExpect(content().string(containsString("09:00 UTC")))
+                .andExpect(content().string(containsString("Next project")));
     }
 
     @Test

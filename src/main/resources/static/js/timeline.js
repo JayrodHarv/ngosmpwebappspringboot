@@ -14,9 +14,9 @@
     const yearOf = date => Number(date.slice(0,4));
     for (const card of cards) {
         const color = card.dataset.color;
-        card.style.setProperty('--world',color);
+        if (color) card.style.setProperty('--world',color);
         const title = card.querySelector('h3').textContent;
-        const href = card.querySelector('.world-link').href;
+        const href = card.querySelector('.world-link')?.href;
         for (const row of card.querySelectorAll('[data-start]')) {
             const {start,end} = row.dataset;
             for (let y=yearOf(start); y<=yearOf(end || start); y++) years.add(y);
@@ -25,10 +25,12 @@
         for (const link of card.querySelectorAll('[data-date]')) {
             const date = link.dataset.date;
             years.add(yearOf(date));
-            entries.push({date,href:link.href,title:link.querySelector('b').textContent});
+            entries.push({date,href:link.href,title:link.querySelector('b').textContent,
+                when:link.querySelector('time').innerText.replace(/\s+/g,' ')});
         }
     }
     periods.sort((a,b)=>a.start.localeCompare(b.start));
+    entries.sort((a,b)=>a.date.localeCompare(b.date));
     const ordered = [...years].sort((a,b)=>a-b);
     for (const y of ordered) year.add(new Option(y,y));
     const selectedYears = () => year.value ? [Number(year.value)] : ordered;
@@ -86,7 +88,7 @@
                 const count = posts.length;
                 const first = visits[0]?.dataset.start || posts[0]?.dataset.date;
                 if (!first) continue;
-                card.dataset.key = `${y}:${card.querySelector('.world-link').href}`;
+                card.dataset.key = `${y}:${card.querySelector('.world-link')?.href || 'events'}`;
                 card.open = expanded.has(card.dataset.key);
                 card.querySelector('.world-count').textContent = `${count} ${count===1?'post':'posts'}`;
                 matches.push({first,card});
@@ -99,9 +101,12 @@
 
     // Each month has one column. Account for leap days and split visits at New Year.
     function position(date,y,after=false) {
-        const [yr,m,d] = date.split('-').map(Number);
+        const [day,time] = date.split('T');
+        const [yr,m,d] = day.split('-').map(Number);
+        const [hour,minute,second=0] = time ? time.split(':').map(Number) : [0,0];
+        const fraction = (hour*3600+minute*60+second)/86400;
         if (yr!==y) return yr<y ? 0 : 1;
-        return (m-1+(d-1+Number(after))/new Date(Date.UTC(y,m,0)).getUTCDate())/12;
+        return (m-1+(d-1+fraction+Number(after))/new Date(Date.UTC(y,m,0)).getUTCDate())/12;
     }
     function row(y) {
         const line = element('div',chart);
@@ -163,7 +168,7 @@
                 }
                 list.querySelector('details[open] summary')?.focus();
             };
-            marker.title = single ? `${post.date} · ${post.title}` : `Show ${posts.length} nearby posts in the list`;
+            marker.title = single ? `${post.when} · ${post.title}` : `Show ${posts.length} nearby posts in the list`;
             marker.setAttribute('aria-label',marker.title);
             marker.style.left = x+'px';
         }

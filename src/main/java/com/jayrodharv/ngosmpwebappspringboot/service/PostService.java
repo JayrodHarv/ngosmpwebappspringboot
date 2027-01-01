@@ -106,6 +106,19 @@ public class PostService {
         };
     }
 
+    public boolean canEditVoteEvent(CustomUserDetails user, PostView post) {
+        return user != null && post.type().equals("vote") && user.getUserId()==post.ownerId()
+                && user.hasPermission(Permission.POST_EDIT_OWN) && user.hasPermission(Permission.VOTE_VIEW)
+                && (user.hasPermission(Permission.VOTE_EDIT_OWN) || user.hasPermission(Permission.VOTE_EDIT_ALL));
+    }
+
+    @Transactional
+    public void updateVoteEvent(CustomUserDetails user, long id, long revision, java.time.LocalDateTime eventDate) {
+        if (!canEditVoteEvent(user,published(id))) throw new AccessDeniedException("Cannot edit this vote");
+        if (!posts.updateVoteEvent(id,user.getUserId(),revision,eventDate))
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+    }
+
     public boolean canRemove(CustomUserDetails user, PostView post) {
         if (post.type().equals("world") && (user==null || !user.hasPermission(Permission.WORLD_MANAGE))) return false;
         if (user != null && post.type().equals("vote")) {

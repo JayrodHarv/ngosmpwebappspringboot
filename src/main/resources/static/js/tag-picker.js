@@ -1,13 +1,27 @@
 // Enhance the existing comma-separated field. It remains the submitted value.
 (() => {
+    const palette = document.querySelector('#palette');
+    if (!palette) return;
+    const grid = palette.querySelector('.color-grid');
+    const free = palette.dataset.colors.split(',').filter(Boolean);
+    for (const button of document.querySelectorAll('.tag-editor .tag-color')) {
+        const fields = button.form.elements;
+        const original = fields.color.value;
+        button.onclick = async () => {
+            const choices = original ? [...free, original] : free;
+            const color = await openPalette(choices,fields.color.value,fields.name.value,'Apply');
+            if (color) {
+                fields.color.value = color;
+                paint(button,color);
+                button.textContent = `Change color · ${color}`;
+            }
+        };
+    }
     const picker = document.querySelector('.tag-picker');
     if (!picker) return;
     const field = picker.querySelector('#tags');
     const colors = picker.querySelector('#tagColors');
     const world = document.querySelector('#color');
-    const palette = document.querySelector('#palette');
-    const grid = palette.querySelector('.color-grid');
-    const free = palette.dataset.colors.split(',').filter(Boolean);
     const input = picker.querySelector('#tag-search');
     const chosen = picker.querySelector('#chosen-tags');
     const menu = picker.querySelector('#tag-options');
@@ -52,12 +66,17 @@
         if (tag && world) occupied.add(world.value);
         const choices = free.filter(color=>!occupied.has(color));
         if (!tag && world.dataset.original) choices.push(world.dataset.original);
+        return openPalette(choices,tag ? tag.color : world.value,tag?.name,
+            tag && !selected.has(key(tag.name)) ? 'Add tag' : 'Apply');
+    }
+
+    function openPalette(choices,initialColor,tagName,action) {
         const swatches = choices.map(swatch).sort((a,b)=>a.hue-b.hue || b.lightness-a.lightness);
-        const title = tag ? `#${tag.name}` : 'World';
+        const title = tagName == null ? 'World' : `#${tagName}`;
         const preview = palette.querySelector('#color-preview');
         const apply = palette.querySelector('#apply-color');
-        palette.querySelector('h2').textContent = tag ? `Color for ${title}` : 'Timeline color';
-        apply.textContent = tag && !selected.has(key(tag.name)) ? 'Add tag' : 'Apply';
+        palette.querySelector('h2').textContent = tagName == null ? 'Timeline color' : `Color for ${title}`;
+        apply.textContent = action;
         apply.disabled = true;
         preview.textContent = choices.length ? 'Choose a color' : 'No colors available';
         paint(preview,null);
@@ -83,7 +102,7 @@
             paint(button,color);
             button.onclick = () => select(button);
             grid.append(button);
-            if (color===(tag ? tag.color : world.value)) select(button);
+            if (color===initialColor) select(button);
         }
         const initial = current || grid.querySelector('button');
         if (initial) initial.tabIndex = 0;

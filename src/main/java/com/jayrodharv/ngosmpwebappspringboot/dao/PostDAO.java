@@ -24,7 +24,7 @@ public class PostDAO {
             rs.getInt("created_by"), PostTag.parse(rs.getString("tags")), rs.getObject("x_coord", Integer.class),
             rs.getObject("y_coord", Integer.class), rs.getObject("z_coord", Integer.class),
             rs.getObject("date_built", java.time.LocalDate.class), rs.getObject("world_id",Long.class),
-            rs.getString("world_title"), rs.getString("world_color"), rs.getObject("event_date",java.time.LocalDate.class),
+            rs.getString("world_title"), rs.getString("world_color"), rs.getObject("event_date",java.time.LocalDateTime.class),
             rs.getString("timeline_color"), rs.getBoolean("system_author"));
 
     public long create(int author, String type, PostForm form) {
@@ -54,6 +54,15 @@ public class PostDAO {
                 WHERE p.post_id=? AND (p.created_by=? OR (? AND t.slug='world'))
                 AND p.status='PUBLISHED' AND p.revision=?
                 """, form.title(), form.body(), author, id, author, manageWorld, revision) == 1;
+    }
+
+    public boolean updateVoteEvent(long id, int author, long revision, java.time.LocalDateTime eventDate) {
+        return jdbc.update("""
+                UPDATE post p JOIN post_type t USING(post_type_id)
+                SET p.event_date=?, p.updated_by=?, p.revision=p.revision+1
+                WHERE p.post_id=? AND p.created_by=? AND t.slug='vote'
+                AND p.status='PUBLISHED' AND p.revision=?
+                """,eventDate,author,id,author,revision)==1;
     }
 
     public boolean archive(int actor, long id, long revision, boolean draft) {
@@ -138,9 +147,9 @@ public class PostDAO {
                     """, Long.class,form.worldId()).isEmpty()) {
                 throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"World unavailable");
             }
-            jdbc.update("UPDATE post SET world_id=?,event_date=? WHERE post_id=?", form.worldId(),
-                    type.equals("discussion") ? form.eventDate() : null,id);
         }
+        jdbc.update("UPDATE post SET world_id=?,event_date=? WHERE post_id=?",
+                type.equals("world") ? null : form.worldId(), form.eventDate(),id);
         if (type.equals("build")) {
             jdbc.update("""
                 INSERT INTO build(build_id, x_coord, y_coord, z_coord, date_built) VALUES (?, ?, ?, ?, ?)
