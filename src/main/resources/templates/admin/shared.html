@@ -15,8 +15,8 @@
 
 <section th:fragment="permissions(person, endpoint)" class="panel padded" sec:authorize="hasAuthority('PERMISSION_VIEW')">
     <h2>Permissions</h2>
-    <p th:if="${person}">Inherit combines all roles. Grant or Deny overrides those roles for this player only.</p>
-    <p th:unless="${person}">Changes apply to every member of this role. Individual overrides take priority.</p>
+    <p th:if="${person}">Inherit combines all roles. Grant or Deny applies to this player only. ADMIN always has every permission.</p>
+    <p th:unless="${person}">Changes apply to every member of this role. Individual overrides take priority except for ADMIN.</p>
     <label>Find a permission<input id="rule-search" type="search" placeholder="Search by name or description"></label>
     <div class="staff-row rule" th:each="rule : ${rules}">
         <div><b th:text="${rule.name}"></b><p th:text="${rule.description}"></p>

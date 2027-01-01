@@ -293,6 +293,11 @@ class PortalTests {
                 .param("eventDate","2025-01-01T09:00").param("title","Changed")).andExpect(redirectedUrl(url));
         mvc.perform(get(url)).andExpect(content().string(containsString("09:00 UTC")))
                 .andExpect(content().string(containsString("Next project")));
+        var admin = staff("ADMIN");
+        mvc.perform(get(url+"/update").session(admin)).andExpect(status().isForbidden());
+        mvc.perform(post(url+"/vote-event").session(admin).with(csrf()).param("revision","2")
+                .param("eventDate","2025-01-01T11:00")).andExpect(redirectedUrl(url));
+        mvc.perform(get(url)).andExpect(content().string(containsString("11:00 UTC")));
     }
 
     @Test
@@ -938,6 +943,67 @@ class PortalTests {
     }
 
     @Test
+    void moderatingBuildMediaRequiresBuildEditAccess() throws Exception {
+        var owner = member();
+        String url = publish(owner, "build");
+        var mod = staff("MODERATOR");
+        int editor = latestPlayer();
+        var file = new org.springframework.mock.web.MockMultipartFile("file", "dock.webp", "image/webp",
+                getClass().getResourceAsStream("/static/images/world/6.webp"));
+        mvc.perform(get(url + "/update").session(mod)).andExpect(status().isOk());
+        mvc.perform(multipart(url + "/media").file(file).session(mod).with(csrf())).andExpect(status().isOk());
+        long fileId = jdbc.queryForObject("SELECT file_id FROM post_file WHERE post_id=?", Long.class, url.substring(7));
+        jdbc.update("""
+                INSERT INTO user_permission(user_id,permission_id,effect,created_by)
+                SELECT ?,permission_id,'DENY',1 FROM permission WHERE name='BUILD_EDIT_ALL'
+                """, editor);
+        mvc.perform(get(url + "/update").session(mod)).andExpect(status().isForbidden());
+        mvc.perform(post(url + "/media/" + fileId + "/remove").session(mod).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(get("/media/" + url.substring(7) + "/" + fileId)).andExpect(status().isOk());
+    }
+
+    @Test
+    void staffEditPublishedPostsWithoutTakingOwnershipOrOpeningDrafts() throws Exception {
+        var owner = member();
+        int author = latestPlayer();
+        String url = publish(owner, "discussion");
+        String draftUrl = "/posts/" + draft(owner, "Private");
+        var mod = staff("MODERATOR");
+        int editor = latestPlayer();
+        var admin = staff("ADMIN");
+        int adminId = latestPlayer();
+        jdbc.update("""
+                INSERT INTO user_permission(user_id,permission_id,effect,created_by)
+                SELECT ?,permission_id,'DENY',1 FROM permission WHERE name IN ('POST_EDIT_ALL','ADMIN_DASHBOARD')
+                """, adminId);
+        var permissions = jdbc.queryForList("CALL sp_user_permission_list(?)", adminId).stream()
+                .map(row -> row.get("name")).toList();
+        for (var permission : com.jayrodharv.ngosmpwebappspringboot.model.Permission.values())
+            org.junit.jupiter.api.Assertions.assertTrue(permissions.contains(permission.name()), permission.name());
+        mvc.perform(get("/admin").session(admin)).andExpect(status().isOk());
+        for (var actor : List.of(mod, admin)) {
+            mvc.perform(get(url).session(actor)).andExpect(content().string(containsString("Edit post")));
+            mvc.perform(get(url + "/update").session(actor)).andExpect(status().isOk());
+            mvc.perform(get(draftUrl + "/edit").session(actor)).andExpect(status().isNotFound());
+        }
+        mvc.perform(post(url + "/update").session(mod).with(csrf()).param("revision", "1")
+                .param("title", "Edited").param("body", "Corrected")).andExpect(redirectedUrl(url));
+        org.junit.jupiter.api.Assertions.assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM post WHERE post_id=? AND created_by=? AND updated_by=? AND revision=2
+                """, Integer.class, url.substring("/posts/".length()), author, editor));
+        mvc.perform(post(url + "/update").session(admin).with(csrf()).param("revision", "1")
+                .param("title", "Stale").param("body", "Old")).andExpect(status().isConflict());
+        mvc.perform(post(url + "/update").session(admin).with(csrf()).param("revision", "2")
+                .param("title", "Reviewed").param("body", "Final")).andExpect(redirectedUrl(url));
+        mvc.perform(get(url + "/update").session(owner)).andExpect(content().string(containsString("Reviewed")));
+        mvc.perform(post("/admin/users/" + editor + "/permissions").session(admin).with(csrf())
+                .param("permission", "POST_EDIT_ALL").param("effect", "DENY")).andExpect(status().is3xxRedirection());
+        mvc.perform(get(url + "/update").session(mod)).andExpect(status().isForbidden());
+        mvc.perform(post(url + "/update").session(mod).with(csrf()).param("revision", "3")
+                .param("title", "Denied").param("body", "Denied")).andExpect(status().isForbidden());
+    }
+
+    @Test
     void removalRequiresOwnershipOrExplicitModerationAndNeverOpensAnotherDraft() throws Exception {
         var owner = member();
         var reader = member();
@@ -952,7 +1018,7 @@ class PortalTests {
                 .param("permission", "POST_DELETE_ALL").param("effect", "GRANT")).andExpect(status().is3xxRedirection());
         for (var actor : java.util.List.of(reader, moderator, admin)) {
             mvc.perform(get(url).session(actor)).andExpect(content().string(containsString("Remove post")));
-            mvc.perform(get(url + "/update").session(actor)).andExpect(status().isForbidden());
+            if (actor == reader) mvc.perform(get(url + "/update").session(reader)).andExpect(status().isForbidden());
             mvc.perform(post(url + "/delete").session(actor).with(csrf()).param("revision", "1")).andExpect(redirectedUrl("/feed"));
             mvc.perform(get(url)).andExpect(status().isNotFound());
             mvc.perform(post(url + "/comments").session(owner).with(csrf()).param("body", "late")).andExpect(status().isNotFound());

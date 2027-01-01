@@ -97,17 +97,21 @@ public class AdminQueries {
     public List<Rule> rules(Integer player, Integer role) {
         return jdbc.query("""
                 SELECT p.name, p.description, EXISTS (
+                    SELECT 1 FROM role r WHERE r.name='ADMIN'
+                    AND (r.role_id=? OR r.role_id IN (SELECT role_id FROM user_role WHERE user_id=?))
+                ) AS admin_access, EXISTS (
                     SELECT 1 FROM role_permission rp WHERE rp.permission_id=p.permission_id
                     AND (rp.role_id=? OR rp.role_id IN (SELECT role_id FROM user_role WHERE user_id=?))
                 ) AS inherited, COALESCE(up.effect,'INHERIT') AS effect
                 FROM permission p LEFT JOIN user_permission up ON up.permission_id=p.permission_id AND up.user_id=?
                 ORDER BY p.name
                 """, (rs, row) -> {
-            boolean inherited = rs.getBoolean("inherited");
+            boolean admin = rs.getBoolean("admin_access");
+            boolean inherited = admin || rs.getBoolean("inherited");
             String effect = rs.getString("effect");
             return new Rule(rs.getString("name"), rs.getString("description"), inherited, effect,
-                    effect.equals("GRANT") || (effect.equals("INHERIT") && inherited));
-        }, role, player, player);
+                    admin || effect.equals("GRANT") || (effect.equals("INHERIT") && inherited));
+        }, role, player, role, player, player);
     }
 
     private static final String STAFF_IDS = """

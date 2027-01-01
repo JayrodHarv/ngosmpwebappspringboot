@@ -47,22 +47,22 @@ public class PostDAO {
         return jdbc.query("CALL sp_post_list(?, ?, ?, ?, ?, ?, ?)", POST, draftOwner, limit, offset, type, search, sort, world);
     }
 
-    public boolean updatePublished(int author, long id, long revision, PostForm form, boolean manageWorld) {
+    public boolean updatePublished(int editor, PostView post, long revision, PostForm form) {
         return jdbc.update("""
                 UPDATE post p JOIN post_type t USING(post_type_id)
                 SET p.title=?, p.body=?, p.updated_by=?, p.revision=p.revision+1
-                WHERE p.post_id=? AND (p.created_by=? OR (? AND t.slug='world'))
+                WHERE p.post_id=? AND p.created_by=? AND t.slug=?
                 AND p.status='PUBLISHED' AND p.revision=?
-                """, form.title(), form.body(), author, id, author, manageWorld, revision) == 1;
+                """, form.title(), form.body(), editor, post.id(), post.ownerId(), post.type(), revision) == 1;
     }
 
-    public boolean updateVoteEvent(long id, int author, long revision, java.time.LocalDateTime eventDate) {
+    public boolean updateVoteEvent(PostView post, int editor, long revision, java.time.LocalDateTime eventDate) {
         return jdbc.update("""
                 UPDATE post p JOIN post_type t USING(post_type_id)
                 SET p.event_date=?, p.updated_by=?, p.revision=p.revision+1
                 WHERE p.post_id=? AND p.created_by=? AND t.slug='vote'
                 AND p.status='PUBLISHED' AND p.revision=?
-                """,eventDate,author,id,author,revision)==1;
+                """,eventDate,editor,post.id(),post.ownerId(),revision)==1;
     }
 
     public boolean archive(int actor, long id, long revision, boolean draft) {

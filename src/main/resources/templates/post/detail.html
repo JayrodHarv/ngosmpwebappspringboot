@@ -46,7 +46,7 @@
                 <a th:replace="~{fragments/entry :: responses('#comments')}"></a>
                 <button th:replace="~{fragments/entry :: share}"></button>
                 <a class="btn" th:if="${canManage}" th:href="|/posts/${post.id}/update|" title="Edit post" aria-label="Edit post" th:insert="~{fragments/ui :: icon('pencil')}"></a>
-                <a href="#manage" class="btn" sec:authorize="hasAuthority('POST_EDIT_OWN')" th:if="${canManage}" title="Manage media" aria-label="Manage media" th:insert="~{fragments/ui :: icon('images')}"></a>
+                <a href="#manage" class="btn" th:if="${canManage}" title="Manage media" aria-label="Manage media" th:insert="~{fragments/ui :: icon('images')}"></a>
                 <details class="remove-post" th:if="${canRemove}" th:with="own=${viewer.id == post.ownerId}">
                     <summary class="btn danger" th:title="${own ? 'Delete post' : 'Remove post'}" th:attr="aria-label=${own ? 'Delete post' : 'Remove post'}" th:insert="~{fragments/ui :: icon('trash-2')}"></summary>
                     <form method="post" th:action="|/posts/${post.id}/delete|">

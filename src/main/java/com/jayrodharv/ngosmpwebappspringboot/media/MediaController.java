@@ -24,14 +24,14 @@ public class MediaController {
                 .contentType(MediaType.parseMediaType(file.mime())).body(file.resource());
     }
 
-    @PreAuthorize("hasAuthority('POST_EDIT_OWN') and hasAuthority('IMAGE_CREATE')")
+    @PreAuthorize("hasAnyAuthority('POST_EDIT_OWN','POST_EDIT_ALL') and hasAuthority('IMAGE_CREATE')")
     @PostMapping(value = "/posts/{postId}/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public List<Attachment> add(@PathVariable long postId, @RequestPart("file") MultipartFile file,
                                 @AuthenticationPrincipal CustomUserDetails user) {
         return media.add(postId, user, file);
     }
 
-    @PreAuthorize("hasAuthority('POST_EDIT_OWN')")
+    @PreAuthorize("hasAnyAuthority('POST_EDIT_OWN','POST_EDIT_ALL')")
     @PostMapping("/posts/{postId}/media/{fileId}/{action}")
     public List<Attachment> action(@PathVariable long postId, @PathVariable long fileId,
                                    @PathVariable String action, @AuthenticationPrincipal CustomUserDetails user) {

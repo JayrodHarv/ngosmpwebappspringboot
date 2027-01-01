@@ -1,5 +1,7 @@
 package com.jayrodharv.ngosmpwebappspringboot.media;
 
+import com.jayrodharv.ngosmpwebappspringboot.service.PostService;
+
 import com.jayrodharv.ngosmpwebappspringboot.config.CustomUserDetails;
 import com.jayrodharv.ngosmpwebappspringboot.model.Permission;
 
@@ -68,13 +70,17 @@ public class MediaService {
 
     private void requireEditor(long post, CustomUserDetails user, boolean lock) {
         String sql = """
-                SELECT p.post_id FROM post p JOIN post_type t USING(post_type_id)
-                WHERE p.post_id=? AND (t.slug<>'world' OR ?)
-                AND (p.created_by=? OR (t.slug='world' AND p.status='PUBLISHED'))
-                AND (p.status='DRAFT' OR (p.status='PUBLISHED' AND NOT EXISTS (SELECT 1 FROM vote WHERE vote_id=p.post_id)))
+                SELECT p.created_by, p.status, t.slug FROM post p JOIN post_type t USING(post_type_id)
+                WHERE p.post_id=? AND p.status IN ('DRAFT','PUBLISHED')
                 """;
-        if (jdbc.queryForList(sql + (lock ? " FOR UPDATE" : ""), Long.class, post,
-                user.hasPermission(Permission.WORLD_MANAGE),user.getUserId()).isEmpty()) {
+        boolean allowed = jdbc.query(sql + (lock ? " FOR UPDATE" : ""), (rs, row) -> {
+            int owner = rs.getInt("created_by");
+            String type = rs.getString("slug");
+            if ("PUBLISHED".equals(rs.getString("status"))) return PostService.canUpdatePublished(user, owner, type);
+            return owner == user.getUserId() && user.hasPermission(Permission.POST_EDIT_OWN)
+                    && (!type.equals("world") || user.hasPermission(Permission.WORLD_MANAGE));
+        }, post).stream().anyMatch(Boolean::booleanValue);
+        if (!allowed) {
             throw new ResponseStatusException(NOT_FOUND);
         }
     }

@@ -54,4 +54,4 @@ WHERE u.user_id=$id AND r.name='ADMIN' AND u.status='ACTIVE';
 SQL
 )
 [[ $result == 1 ]] || { printf 'Could not verify ADMIN membership.\n' >&2; exit 1; }
-printf 'Verified ADMIN for player #%s. Open /admin. Individual permission denials still apply.\n' "$id"
+printf 'Verified ADMIN for player #%s. Open /admin. ADMIN grants every permission.\n' "$id"

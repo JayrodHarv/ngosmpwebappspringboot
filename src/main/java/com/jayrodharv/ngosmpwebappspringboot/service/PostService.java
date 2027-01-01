@@ -55,7 +55,7 @@ public class PostService {
     }
 
     public List<PostTag> availableTags(CustomUserDetails user) {
-        auth.requirePermission(user, Permission.POST_EDIT_OWN);
+        auth.requireOwnOrAll(user, Permission.POST_EDIT_OWN, Permission.POST_EDIT_ALL, true);
         return posts.availableTags(user.getUserId());
     }
 
@@ -92,30 +92,38 @@ public class PostService {
     }
 
     public boolean canUpdate(CustomUserDetails user, PostView post) {
-        if (post.type().equals("world")) return user != null && user.hasPermission(Permission.WORLD_MANAGE)
-                && user.hasPermission(Permission.POST_EDIT_OWN);
-        if (user == null || post.ownerId() != user.getUserId() || !user.hasPermission(Permission.POST_EDIT_OWN)) {
-            return false;
-        }
-        return switch (post.type()) {
+        return canUpdatePublished(user, post.ownerId(), post.type());
+    }
+
+    public static boolean canUpdatePublished(CustomUserDetails user, int ownerId, String type) {
+        if (user == null) return false;
+        boolean owner = ownerId == user.getUserId();
+        boolean all = user.hasPermission(Permission.POST_EDIT_ALL);
+        if (type.equals("world")) return user.hasPermission(Permission.WORLD_MANAGE)
+                && (all || user.hasPermission(Permission.POST_EDIT_OWN));
+        if (!all && !(owner && user.hasPermission(Permission.POST_EDIT_OWN))) return false;
+        return switch (type) {
             case "vote" -> false; // Never change a question after publication.
-            case "build" -> user.hasPermission(Permission.BUILD_EDIT_OWN);
+            case "build" -> user.hasPermission(Permission.BUILD_EDIT_ALL)
+                    || (owner && user.hasPermission(Permission.BUILD_EDIT_OWN));
             case "news" -> user.hasPermission(Permission.POST_PUBLISH_NEWS);
             case "announcement" -> user.hasPermission(Permission.POST_PUBLISH_ANNOUNCEMENT);
-            default -> TYPES.contains(post.type());
+            default -> TYPES.contains(type);
         };
     }
 
     public boolean canEditVoteEvent(CustomUserDetails user, PostView post) {
-        return user != null && post.type().equals("vote") && user.getUserId()==post.ownerId()
-                && user.hasPermission(Permission.POST_EDIT_OWN) && user.hasPermission(Permission.VOTE_VIEW)
-                && (user.hasPermission(Permission.VOTE_EDIT_OWN) || user.hasPermission(Permission.VOTE_EDIT_ALL));
+        if (user == null || !post.type().equals("vote") || !user.hasPermission(Permission.VOTE_VIEW)) return false;
+        boolean owner = user.getUserId() == post.ownerId();
+        return (user.hasPermission(Permission.POST_EDIT_ALL) || (owner && user.hasPermission(Permission.POST_EDIT_OWN)))
+                && (user.hasPermission(Permission.VOTE_EDIT_ALL) || (owner && user.hasPermission(Permission.VOTE_EDIT_OWN)));
     }
 
     @Transactional
     public void updateVoteEvent(CustomUserDetails user, long id, long revision, java.time.LocalDateTime eventDate) {
-        if (!canEditVoteEvent(user,published(id))) throw new AccessDeniedException("Cannot edit this vote");
-        if (!posts.updateVoteEvent(id,user.getUserId(),revision,eventDate))
+        PostView post = published(id);
+        if (!canEditVoteEvent(user,post)) throw new AccessDeniedException("Cannot edit this vote");
+        if (!posts.updateVoteEvent(post,user.getUserId(),revision,eventDate))
             throw new ResponseStatusException(HttpStatus.CONFLICT);
     }
 
@@ -141,8 +149,7 @@ public class PostService {
         PostView post = editablePublished(user, id);
         checkTimeline(form,post.type(),true);
         if (form.title().isBlank() || form.body().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        if (revision < 0 || !posts.updatePublished(user.getUserId(), id, revision, form,
-                user.hasPermission(Permission.WORLD_MANAGE))) return false;
+        if (revision < 0 || !posts.updatePublished(user.getUserId(), post, revision, form)) return false;
         posts.writeDetails(id, user.getUserId(), post.type(), form);
         log.info("Published post edited postId={} userId={}", id, user.getUserId());
         return true;
