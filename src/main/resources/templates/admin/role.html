@@ -17,8 +17,8 @@
             <form th:replace="~{admin/shared :: roleForm(${role})}"></form>
         </div>
         <details th:if="${editable and role.members == 0}" sec:authorize="hasAuthority('ROLE_DELETE')">
-            <summary class="danger">Delete role</summary>
-            <form method="post" th:action="|/admin/roles/${role.id}/delete|"><button class="btn danger">Confirm deletion</button></form>
+            <summary class="danger" title="Delete role" aria-label="Delete role" th:insert="~{fragments/ui :: icon('trash-2')}"></summary>
+            <form method="post" th:action="|/admin/roles/${role.id}/delete|"><button class="btn danger" title="Confirm deletion" aria-label="Confirm deletion" th:insert="~{fragments/ui :: icon('trash-2')}"></button></form>
         </details>
     </section>
     <section th:replace="~{admin/shared :: permissions(false, |/admin/roles/${role.id}/permissions|)}"></section>

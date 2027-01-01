@@ -1,31 +1,51 @@
 <article th:fragment="card" class="entry" th:with="files=${covers.get(post.id)}, url=${drafts} ? @{/posts/{id}/edit(id=${post.id})} : @{/posts/{id}(id=${post.id})}">
-    <a class="thumb" th:href="${url}" aria-label="Open post" tabindex="-1">
+    <div th:replace="~{fragments/entry :: identity(${drafts ? post.updatedAt : post.publishedAt})}"></div>
+    <div class="entry-body">
+        <h3><a th:href="${url}" th:text="${post.title.isBlank() ? 'Untitled draft' : post.title}"></a></h3>
+        <p class="excerpt" th:text="${post.body}"></p>
+    </div>
+    <a class="thumb" th:if="${not #lists.isEmpty(files)}" th:href="${url}" aria-label="Open post" tabindex="-1">
         <th:block th:if="${not #lists.isEmpty(files)}" th:with="file=${files[0]}, src=@{/media/{id}/{file}(id=${post.id},file=${file.id})}">
-            <img th:if="${#strings.startsWith(file.mime, 'image/')}" loading="lazy" th:src="${src}" alt="">
+            <img th:if="${#strings.startsWith(file.mime, 'image/')}" th:loading="${postStat.first ? 'eager' : 'lazy'}" th:src="${src}" alt="">
             <video th:unless="${#strings.startsWith(file.mime, 'image/')}" muted playsinline preload="metadata" th:src="${src + '#t=0.1'}"></video>
             <span class="count"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#images"></use></svg> <span th:text="${#lists.size(files)}"></span></span>
         </th:block>
-        <span th:if="${#lists.isEmpty(files)}" class="no-cover"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#file-text"></use></svg><span th:text="${post.type}"></span></span>
     </a>
-    <div class="entry-body">
-        <span class="badge" th:attr="data-kind=${post.type}" th:text="${post.type}"></span>
-        <h3><a th:href="${url}" th:text="${post.title.isBlank() ? 'Untitled draft' : post.title}"></a></h3>
-        <p class="excerpt" th:text="${post.body}"></p>
-        <div class="tags"><span th:each="label : ${post.labels()}" th:text="${label}"></span></div>
-        <div class="byline"><a th:replace="~{fragments/player :: author(${post})}"></a> ·
-            <time th:text="${#temporals.format(drafts ? post.updatedAt : post.publishedAt, 'MMM d, yyyy')}"></time>
-            <a th:unless="${drafts}" class="comment-link" th:href="${url + '#comments'}" th:attr="aria-label=|${post.commentCount} comments|">
-                <svg class="icon" aria-hidden="true"><use href="/images/icons.svg#messages-square"></use></svg>
-                <span th:text="${post.commentCount}"></span>
-            </a>
-        </div>
+    <div th:replace="~{fragments/entry :: tags}"></div>
+    <div class="post-actions">
+        <th:block th:unless="${drafts}">
+            <div th:replace="~{fragments/comments :: like(|/posts/${post.id}/like|, ${post.likeCount}, ${likedPosts.contains(post.id)})}"></div>
+            <a th:replace="~{fragments/entry :: responses(${url + '#comments'})}"></a>
+            <button th:replace="~{fragments/entry :: share}"></button>
+        </th:block>
+        <a th:if="${drafts}" class="icon-action" th:href="${url}" title="Edit draft" aria-label="Edit draft" th:insert="~{fragments/ui :: icon('pencil')}"></a>
         <details class="remove-post" th:if="${drafts}" sec:authorize="hasAuthority('POST_DELETE_OWN')">
-            <summary class="danger">Delete draft</summary>
+            <summary class="danger" title="Delete draft" aria-label="Delete draft" th:insert="~{fragments/ui :: icon('trash-2')}"></summary>
             <form method="post" th:action="|/posts/${post.id}/discard|">
                 <input type="hidden" name="revision" th:value="${post.revision}">
                 <p>Remove this draft and its attachments from My drafts?</p>
-                <button class="btn destructive">Confirm deletion</button>
+                <button class="btn destructive" title="Confirm deletion" aria-label="Confirm deletion" th:insert="~{fragments/ui :: icon('trash-2')}"></button>
             </form>
         </details>
     </div>
 </article>
+
+<div th:fragment="identity(date)" class="post-identity">
+    <a class="post-author" th:href="|/players/${post.ownerId}|">
+        <span th:replace="~{fragments/player :: avatar(${post.ownerId}, ${post.author}, ${post.avatarId})}"></span>
+        <span><b th:text="${post.author}"></b><time th:replace="~{fragments/ui :: timestamp(${date})}"></time></span>
+    </a>
+    <a class="badge" th:href="@{/feed(type=${post.type})}" th:attr="data-kind=${post.type}" th:text="${post.type}"></a>
+</div>
+
+<div th:fragment="tags" class="tags" th:unless="${post.labels().isEmpty()}">
+    <a th:each="label : ${post.labels()}" th:href="@{/feed(q=${label})}" th:text="|#${label}|"></a>
+</div>
+
+<a th:fragment="responses(target)" class="comment-link" th:href="${target}" title="Comments"
+   th:attr="aria-label=${post.commentCount + (post.commentCount == 1 ? ' comment' : ' comments')}">
+    <svg th:replace="~{fragments/ui :: icon('messages-square')}"></svg> [[${post.commentCount}]]
+</a>
+
+<button th:fragment="share" class="share icon-action" type="button" title="Copy link" aria-label="Copy link"
+        th:attr="data-url=|/posts/${post.id}|"><svg th:replace="~{fragments/ui :: icon('share-2')}"></svg></button>

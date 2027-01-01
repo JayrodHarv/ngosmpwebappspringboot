@@ -94,6 +94,18 @@ curl -i -sS https://portal.example.com/ -o /dev/null -w '%{http_code}\n'
 
 Replace `42` with your verified player ID. Check the displayed name before typing `ADMIN`, then sign out and back in.
 
+### Optional Discord notifications
+
+Create a webhook in the destination Discord channel under **Edit Channel → Integrations → Webhooks**.
+Set `DISCORD_WEBHOOK_URL` to the copied webhook URL and `PORTAL_PUBLIC_URL` to the public HTTPS
+address (for example `https://portal.example.org`) in the production `.env`. Keep the webhook
+secret: restrict `.env` permissions and avoid sharing expanded Compose configuration.
+Run `./scripts/portal up -d --build --wait` to apply changes.
+
+Each newly published post sends one link after the database commit. Drafts and edits stay silent.
+Delivery is best effort; failures appear in the app logs and are not retried. Clear
+`DISCORD_WEBHOOK_URL` to disable notifications.
+
 ## 3. Find problems
 
 ```bash

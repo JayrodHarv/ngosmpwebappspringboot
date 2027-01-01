@@ -5,55 +5,61 @@
         <span class="thread-count" th:text="${post.commentCount}"></span>
     </h2>
     <p th:if="${commentError}" class="notice danger" role="alert" th:text="${commentError}"></p>
-    <form sec:authorize="hasAuthority('COMMENT_CREATE')" method="post" th:action="${endpoint}" class="composer">
-        <label for="comment-body" th:text="${discussion ? 'Join the discussion' : 'Add a comment'}"></label>
+    <form sec:authorize="hasAuthority('COMMENT_CREATE')" method="post" enctype="multipart/form-data" th:action="${endpoint}" class="composer">
+        <label class="sr-only" for="comment-body" th:text="${discussion ? 'Join the discussion' : 'Add a comment'}"></label>
         <textarea name="body" id="comment-body" required maxlength="2000" rows="3"
                   th:placeholder="${discussion ? 'What do you think?' : 'Write a comment…'}"></textarea>
         <div class="split">
-            <small>2,000 characters max</small>
-            <button class="btn green" th:text="${discussion ? 'Post reply' : 'Post comment'}"></button>
+            <label th:replace="~{fragments/comments :: uploads}"></label>
+            <button class="btn green" th:title="${discussion ? 'Post reply' : 'Post comment'}" th:attr="aria-label=${discussion ? 'Post reply' : 'Post comment'}" th:insert="~{fragments/ui :: icon('send')}"></button>
         </div>
     </form>
     <p sec:authorize="isAnonymous()"><a href="/auth/login">Sign in to comment</a> or reply.</p>
     <p th:if="${comments.items.isEmpty()}">No comments yet. Be the first to respond.</p>
-    <article th:each="item : ${comments.items}" class="comment" th:id="|comment-${item.id}|">
+    <article th:each="item : ${comments.items}" class="comment" th:id="|comment-${item.id}|"
+             th:classappend="${item.depth > 0} ? 'reply'" th:style="|--depth:${item.depth > 4 ? 4 : item.depth}|">
         <div class="byline">
             <a th:replace="~{fragments/player :: author(${item})}"></a>
             <span class="badge" th:if="${item.ownerId == post.ownerId}">Author</span>
-            <time th:text="${#temporals.format(item.created, 'MMM d, yyyy · HH:mm')}"></time>
+            <time th:replace="~{fragments/ui :: timestamp(${item.created})}"></time>
             <span th:if="${item.edited}">Edited</span>
         </div>
-        <blockquote th:if="${item.parentAuthor != null}">
+        <small th:if="${item.parentAuthor != null}">
             Replying to <b th:text="${item.parentAuthor}"></b>
-            <div th:text="${item.excerpt}"></div>
-        </blockquote>
+        </small>
         <p class="comment-text" th:text="${item.body}"></p>
-        <div class="comment-actions" th:if="${viewer != null}">
+        <div th:replace="~{fragments/comments :: gallery(${item.files}, |/media/${post.id}/comments/${item.id}|)}"></div>
+        <div class="comment-actions">
+            <div th:replace="~{fragments/comments :: like(|${endpoint}/${item.id}/like|, ${item.likeCount}, ${item.liked})}"></div>
             <details sec:authorize="hasAuthority('COMMENT_CREATE')" th:name="|actions-${item.id}|">
-                <summary>Reply</summary>
-                <form method="post" th:action="${endpoint}">
+                <summary title="Reply" aria-label="Reply" th:insert="~{fragments/ui :: icon('reply')}"></summary>
+                <form method="post" enctype="multipart/form-data" th:action="${endpoint}">
+                    <input type="hidden" name="page" th:value="${comments.number}">
                     <input type="hidden" name="parentId" th:value="${item.id}">
                     <label th:for="|reply-${item.id}|" th:text="|Reply to ${item.author}|"></label>
                     <textarea th:id="|reply-${item.id}|" name="body" required maxlength="2000" rows="2"></textarea>
-                    <button class="btn green">Post reply</button>
+                    <div class="split">
+                        <label th:replace="~{fragments/comments :: uploads}"></label>
+                        <button class="btn green" title="Post reply" aria-label="Post reply" th:insert="~{fragments/ui :: icon('send')}"></button>
+                    </div>
                 </form>
             </details>
-            <th:block th:if="${viewer.id == item.ownerId}">
+            <th:block th:if="${viewer != null and viewer.id == item.ownerId}">
                 <details sec:authorize="hasAuthority('COMMENT_EDIT_OWN')" th:name="|actions-${item.id}|">
-                    <summary>Edit</summary>
+                    <summary title="Edit" aria-label="Edit" th:insert="~{fragments/ui :: icon('pencil')}"></summary>
                     <form method="post" th:action="|${endpoint}/${item.id}/edit|">
                         <input type="hidden" name="page" th:value="${comments.number}">
                         <label th:for="|edit-${item.id}|">Edit comment</label>
                         <textarea th:id="|edit-${item.id}|" name="body" required maxlength="2000" rows="3" th:text="${item.body}"></textarea>
-                        <button class="btn green">Save changes</button>
+                        <button class="btn green" title="Save changes" aria-label="Save changes" th:insert="~{fragments/ui :: icon('save')}"></button>
                     </form>
                 </details>
                 <details sec:authorize="hasAuthority('COMMENT_DELETE_OWN')" th:name="|actions-${item.id}|">
-                    <summary class="danger">Delete</summary>
+                    <summary class="danger" title="Delete" aria-label="Delete" th:insert="~{fragments/ui :: icon('trash-2')}"></summary>
                     <form method="post" th:action="|${endpoint}/${item.id}/delete|">
                         <input type="hidden" name="page" th:value="${comments.number}">
                         <p>Delete this comment permanently? Replies will remain.</p>
-                        <button class="btn danger">Delete comment</button>
+                        <button class="btn danger" title="Delete comment" aria-label="Delete comment" th:insert="~{fragments/ui :: icon('trash-2')}"></button>
                     </form>
                 </details>
             </th:block>
@@ -65,3 +71,28 @@
         <a th:if="${comments.number < comments.pages}" th:href="|?commentPage=${comments.number + 1}#comments|">Older</a>
     </nav>
 </section>
+
+<label th:fragment="uploads" sec:authorize="hasAuthority('IMAGE_CREATE')" class="comment-upload" title="Attach images or videos">
+    <svg th:replace="~{fragments/ui :: icon('paperclip')}"></svg>
+    <span>Up to 4 files · 50 MB total</span>
+    <input type="file" name="files" aria-label="Attach images or videos" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm">
+</label>
+
+<div th:fragment="like(action, count, liked)" class="likes">
+    <form th:if="${viewer != null}" method="post" th:action="${action}">
+        <input type="hidden" name="page" th:value="${comments?.number ?: 1}">
+        <button name="liked" th:value="${!liked}" th:attr="aria-label=${liked ? 'Unlike' : 'Like'},aria-pressed=${liked}" th:title="${liked ? 'Unlike' : 'Like'}" th:insert="~{fragments/ui :: icon('thumbs-up')}"></button>
+    </form>
+    <span th:if="${viewer == null}" th:insert="~{fragments/ui :: icon('thumbs-up')}"></span>
+    <span class="like-count" aria-live="polite" th:attr="aria-label=${count + (count == 1 ? ' like' : ' likes')}" th:text="${count}"></span>
+</div>
+
+<div th:fragment="gallery(files, base)" class="gallery" th:unless="${files.isEmpty()}">
+    <figure th:each="file : ${files}" th:with="src=|${base}/${file.id}|">
+        <a th:if="${#strings.startsWith(file.mime,'image/')}" th:href="${src}" target="_blank" rel="noopener">
+            <img loading="lazy" th:src="${src}" th:alt="${file.name}"></a>
+        <video th:unless="${#strings.startsWith(file.mime,'image/')}" controls playsinline preload="metadata" th:src="${src}"></video>
+        <figcaption><a th:href="${src}" download th:title="|Download ${file.name}|" th:attr="aria-label=|Download ${file.name}|"
+                       th:insert="~{fragments/ui :: icon('download')}"></a></figcaption>
+    </figure>
+</div>

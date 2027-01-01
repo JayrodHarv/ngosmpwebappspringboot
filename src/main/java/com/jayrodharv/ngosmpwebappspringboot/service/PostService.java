@@ -13,6 +13,7 @@ import com.jayrodharv.ngosmpwebappspringboot.pagination.PageRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
@@ -41,6 +42,9 @@ public class PostService {
     private final PollEditor polls;
     private final PostDAO posts;
     private final AuthorizationService auth;
+    private final ApplicationEventPublisher events;
+
+    public record Published(long id) {}
 
     public record Page(List<PostView> items, int number, boolean hasNext) {}
 
@@ -182,6 +186,7 @@ public class PostService {
             return false;
         }
         posts.writeDetails(id, user.getUserId(), draft.type(), form);
+        if (publish) events.publishEvent(new Published(id));
         log.info("Post {} postId={} userId={}", publish ? "published" : "saved", id, user.getUserId());
         return true;
     }

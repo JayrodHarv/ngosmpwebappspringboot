@@ -5,7 +5,7 @@
         <div><b>Server</b><a href="/feed">All posts</a><a href="/feed?type=build">Builds</a><a href="/feed?type=discussion">Discussions</a></div>
         <div><b>Explore</b><a href="/feed?type=history">World history</a><a href="/feed?type=lore">Lore</a><a href="/feed?type=guide">Guides</a></div>
         <div><b>Your account</b>
-            <a href="/auth/login" sec:authorize="isAnonymous()">Sign in</a><a href="/auth/register" sec:authorize="isAnonymous()">Register</a>
+            <a href="/auth/login" sec:authorize="isAnonymous()">Sign in</a><a href="/auth/register" sec:authorize="isAnonymous()">Sign up</a>
             <a href="/profile/edit" sec:authorize="hasAuthority('USER_EDIT_OWN')">Edit profile</a>
             <a href="/posts/new" sec:authorize="hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')">Create post</a><a href="/posts/drafts" sec:authorize="hasAuthority('POST_EDIT_OWN')">My drafts</a>
         </div>

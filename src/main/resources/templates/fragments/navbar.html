@@ -20,20 +20,19 @@
                 <div class="popup panel">
                     <h3>Appearance</h3>
                     <div class="modes">
-                        <button type="button" data-mode="light">Light</button>
-                        <button type="button" data-mode="dark">Dark</button>
+                        <button type="button" data-mode="light" title="Light" aria-label="Light" th:insert="~{fragments/ui :: icon('sun')}"></button>
+                        <button type="button" data-mode="dark" title="Dark" aria-label="Dark" th:insert="~{fragments/ui :: icon('moon')}"></button>
                     </div>
                     <h4>Accent color</h4>
                     <div class="swatches">
                         <button type="button" th:each="color : ${ {'purple','blue','teal','lime','amber','rose'} }"
-                                th:attr="data-accent=${color}" th:text="${#strings.capitalize(color)}"></button>
+                                th:attr="data-accent=${color},aria-label=${#strings.capitalize(color)}" th:title="${#strings.capitalize(color)}"></button>
                     </div>
                 </div>
             </details>
             <a href="/feed#search" aria-label="Search posts"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#search"></use></svg></a>
             <a href="/auth/login" sec:authorize="isAnonymous()">Sign in</a>
-            <a class="btn green" href="/auth/register" sec:authorize="isAnonymous()">Register</a>
-            <a class="btn green" href="/posts/new" sec:authorize="hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')">Create post</a>
+            <a class="btn green" href="/auth/register" sec:authorize="isAnonymous()">Sign up</a>
             <details sec:authorize="isAuthenticated()">
                 <summary class="row" aria-label="Account menu"><span th:replace="~{fragments/player :: avatar(${#authentication.principal.userId}, ${viewer?.displayName ?: #authentication.principal.displayName}, ${viewer?.avatarId})}"></span>
                     <span class="username" th:text="${viewer?.displayName ?: #authentication.principal.displayName}"></span></summary>
@@ -44,7 +43,7 @@
                     <a href="/profile/edit" sec:authorize="hasAuthority('USER_EDIT_OWN')">Edit profile</a>
                     <a href="/posts/new" sec:authorize="hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#plus"></use></svg> Create Post</a>
                     <a href="/posts/drafts" sec:authorize="hasAuthority('POST_EDIT_OWN')"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#file-text"></use></svg> My drafts</a>
-                    <form th:action="@{/auth/logout}" method="post"><button>Sign out</button></form>
+                    <form th:action="@{/auth/logout}" method="post"><button title="Sign out" aria-label="Sign out" th:insert="~{fragments/ui :: icon('log-out')}"></button></form>
                 </div>
             </details>
         </div>

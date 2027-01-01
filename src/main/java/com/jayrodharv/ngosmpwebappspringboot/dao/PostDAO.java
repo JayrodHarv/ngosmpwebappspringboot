@@ -17,7 +17,7 @@ public class PostDAO {
     private static final RowMapper<PostView> POST = (rs, row) -> new PostView(
             rs.getLong("post_id"), rs.getString("title"), rs.getString("body"),
             rs.getString("type_slug"), rs.getString("display_name"),
-            rs.getObject("pfp_image_id", Long.class), rs.getLong("comment_count"), rs.getLong("revision"),
+            rs.getObject("pfp_image_id", Long.class), rs.getLong("comment_count"), rs.getLong("like_count"), rs.getLong("revision"),
             rs.getObject("published_at", java.time.LocalDateTime.class),
             rs.getObject("updated_at", java.time.LocalDateTime.class),
             rs.getInt("created_by"), rs.getString("tags"), rs.getObject("x_coord", Integer.class),

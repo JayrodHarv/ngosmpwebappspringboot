@@ -1,57 +1,53 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
       xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
-<head><title>Post</title></head>
+<head><title th:text="${post.title}">Post</title></head>
 <body>
-<main layout:fragment="content" class="wrap ">
-    <div class="split heading"><a href="/feed">Back to feed</a><button type="button" class="btn share"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#share-2"></use></svg> Copy link</button></div>
-    <div class="columns">
-        <div>
+<main layout:fragment="content" class="wrap reader">
         <article class="panel story">
-            <span class="badge" th:attr="data-kind=${post.type}" th:text="${post.type}"></span>
+            <header class="post-head">
+                <a class="icon-action" href="/feed" title="Back to feed" aria-label="Back to feed" th:insert="~{fragments/ui :: icon('arrow-left')}"></a>
+                <div th:replace="~{fragments/entry :: identity(${post.publishedAt})}"></div>
+            </header>
             <h1 th:text="${post.title}"></h1>
-            <div class="byline"><a th:replace="~{fragments/player :: author(${post})}"></a> · <span th:text="${#temporals.format(post.publishedAt, 'MMM d, yyyy · HH:mm')}"></span></div>
-            <div class="post-actions" th:if="${canManage or canRemove}">
-                <a class="btn" th:if="${canManage}" th:href="|/posts/${post.id}/update|">Edit post</a>
-                <a href="#manage" class="btn" sec:authorize="hasAuthority('POST_EDIT_OWN')" th:if="${canManage}"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#images"></use></svg> Manage media</a>
-                <details class="remove-post" th:if="${canRemove}" th:with="own=${viewer.id == post.ownerId}">
-                    <summary class="btn danger" th:text="${own ? 'Delete post' : 'Remove post'}"></summary>
-                    <form method="post" th:action="|/posts/${post.id}/delete|">
-                        <input type="hidden" name="revision" th:value="${post.revision}">
-                        <p>This will hide this post, its comments and attachments from everyone. You cannot undo this here.</p>
-                        <button class="btn destructive" th:text="${own ? 'Confirm deletion' : 'Confirm removal'}"></button>
-                    </form>
-                </details>
+            <div class="build-meta" th:if="${post.dateBuilt != null or post.x != null or post.y != null or post.z != null}">
+                <span th:if="${post.dateBuilt}"><svg th:replace="~{fragments/ui :: icon('calendar-days')}"></svg>
+                    Built [[${#temporals.format(post.dateBuilt, 'MMM d, yyyy')}]]</span>
+                <span th:if="${post.x != null or post.y != null or post.z != null}">
+                    <svg th:replace="~{fragments/ui :: icon('map-pin')}"></svg>
+                    <span th:if="${post.x != null}">X: [[${post.x}]]</span>
+                    <span th:if="${post.y != null}">Y: [[${post.y}]]</span>
+                    <span th:if="${post.z != null}">Z: [[${post.z}]]</span>
+                </span>
             </div>
             <p class="prose" th:text="${post.body}"></p>
             <th:block th:if="${ballot != null}">
                 <section th:replace="~{poll/ballot :: ballot}"></section>
             </th:block>
-            <div class="gallery" th:unless="${attachments.isEmpty()}">
-                <figure th:each="file : ${attachments}" th:with="src=@{/media/{id}/{file}(id=${post.id},file=${file.id})}">
-                    <a th:if="${#strings.startsWith(file.mime,'image/')}" th:href="${src}" target="_blank" rel="noopener">
-                        <img loading="lazy" th:src="${src}" th:alt="${file.name}"></a>
-                    <video th:unless="${#strings.startsWith(file.mime,'image/')}" controls playsinline preload="metadata" th:src="${src}"></video>
-                    <figcaption><a th:href="${src}" download th:text="${file.name}"></a></figcaption>
-                </figure>
+            <div th:replace="~{fragments/comments :: gallery(${attachments}, |/media/${post.id}|)}"></div>
+            <div th:replace="~{fragments/entry :: tags}"></div>
+            <div class="post-actions" id="post-like">
+                <div th:replace="~{fragments/comments :: like(|/posts/${post.id}/like|, ${post.likeCount}, ${comments.postLiked})}"></div>
+                <a th:replace="~{fragments/entry :: responses('#comments')}"></a>
+                <button th:replace="~{fragments/entry :: share}"></button>
+                <a class="btn" th:if="${canManage}" th:href="|/posts/${post.id}/update|" title="Edit post" aria-label="Edit post" th:insert="~{fragments/ui :: icon('pencil')}"></a>
+                <a href="#manage" class="btn" sec:authorize="hasAuthority('POST_EDIT_OWN')" th:if="${canManage}" title="Manage media" aria-label="Manage media" th:insert="~{fragments/ui :: icon('images')}"></a>
+                <details class="remove-post" th:if="${canRemove}" th:with="own=${viewer.id == post.ownerId}">
+                    <summary class="btn danger" th:title="${own ? 'Delete post' : 'Remove post'}" th:attr="aria-label=${own ? 'Delete post' : 'Remove post'}" th:insert="~{fragments/ui :: icon('trash-2')}"></summary>
+                    <form method="post" th:action="|/posts/${post.id}/delete|">
+                        <input type="hidden" name="revision" th:value="${post.revision}">
+                        <p>This will hide this post, its comments and attachments from everyone. You cannot undo this here.</p>
+                        <button class="btn destructive" th:title="${own ? 'Confirm deletion' : 'Confirm removal'}" th:attr="aria-label=${own ? 'Confirm deletion' : 'Confirm removal'}" th:insert="~{fragments/ui :: icon('trash-2')}"></button>
+                    </form>
+                </details>
             </div>
         </article>
-        <section th:replace="~{fragments/comments :: thread}"></section>
-        </div>
-        <aside><section class="panel"><h3>About this post</h3>
-            <a href="#comments" th:text="${post.commentCount + (post.commentCount == 1 ? ' comment' : ' comments')}"></a>
-            <p>By <b th:text="${post.author}"></b></p><p th:text="${attachments.size() + ' attachments'}"></p>
-            <p th:if="${post.dateBuilt}" th:text="${'Built ' + post.dateBuilt}"></p>
-            <p th:if="${post.x != null or post.y != null or post.z != null}">X: [[${post.x}]] · Y: [[${post.y}]] · Z: [[${post.z}]]</p>
-            <div class="tags"><a th:each="label : ${post.labels()}" th:href="@{/feed(q=${label})}" th:text="${label}"></a></div>
-
-        </section></aside>
-    </div>
     <section id="manage" class="panel padded" th:if="${canManage}"><h2>Manage media</h2>
         <p>This post is public. Media changes are visible immediately.</p>
         <section th:replace="~{fragments/media :: editor(${post.id})}"></section>
-        <a class="btn" th:href="@{/posts/{id}(id=${post.id})}">Done</a>
+        <a class="btn" th:href="@{/posts/{id}(id=${post.id})}" title="Done" aria-label="Done" th:insert="~{fragments/ui :: icon('check')}"></a>
     </section>
+    <section th:replace="~{fragments/comments :: thread}"></section>
 </main>
 </body>
 </html>

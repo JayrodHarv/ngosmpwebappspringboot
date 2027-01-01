@@ -1,10 +1,3 @@
-// Store UTC consistently while letting players use the clock on their device.
-for (const time of document.querySelectorAll('time.utc')) {
-    const instant = new Date(time.textContent.trim() + 'Z');
-    time.dateTime = instant.toISOString();
-    time.textContent = instant.toLocaleString(undefined, {dateStyle:'medium', timeStyle:'short'});
-}
-
 const pollEditor = document.querySelector('#poll-editor');
 if (pollEditor) setupPoll(pollEditor);
 
@@ -71,7 +64,7 @@ function setupPoll(section) {
         choices.lastElementChild.querySelector('input').focus();
     };
     choices.addEventListener('click', event => {
-        if (!event.target.matches('.remove-choice')) return;
+        if (!event.target.closest('.remove-choice')) return;
         event.target.closest('fieldset').remove();
         redraw();
         choices.querySelector('input').dispatchEvent(new Event('input', {bubbles:true}));

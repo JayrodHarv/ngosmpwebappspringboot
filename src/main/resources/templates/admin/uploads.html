@@ -17,7 +17,7 @@
     <form class="row" action="/admin/uploads">
         <input type="search" name="q" placeholder="File ID, name or hash" aria-label="Search uploads" th:value="${q}">
         <label><input type="checkbox" name="blocked" value="true" th:checked="${blocked}"> Blocked only</label>
-        <button class="btn">Search</button>
+        <button class="btn" title="Search" aria-label="Search" th:insert="~{fragments/ui :: icon('search')}"></button>
     </form>
     <p th:if="${files.empty}">No uploads found.</p>
     <div class="upload-grid">
@@ -26,16 +26,16 @@
             <img th:unless="${f.mime_type.startsWith('video/')}" loading="lazy" th:src="${url}" th:alt="${f.name}">
             <h3 th:text="|#${f.file_id} · ${f.name}|"></h3>
             <p th:text="|${f.kib} KiB · ${f.mime_type}|"></p>
-            <p th:text="|First uploader #${f.created_by} · ${f.created_at}|"></p>
+            <p>First uploader #[[${f.created_by}]] · <time th:replace="~{fragments/ui :: timestamp(${f.created_at.toLocalDateTime()})}"></time></p>
             <p th:text="|Posts: ${f.posts ?: '—'} · Portraits: ${f.portraits}|"></p>
             <form method="post" th:action="${url}" class="row">
-                <a class="btn" th:href="${url}" th:download="${f.path}">Download</a>
-                <button class="btn" name="block" th:value="${!f.blocked}" th:text="${f.blocked ? 'Restore' : 'Block everywhere'}"></button>
+                <a class="btn" th:href="${url}" th:download="${f.path}" title="Download" aria-label="Download" th:insert="~{fragments/ui :: icon('download')}"></a>
+                <button class="btn" name="block" th:value="${!f.blocked}" th:title="${f.blocked ? 'Restore' : 'Block everywhere'}" th:attr="aria-label=${f.blocked ? 'Restore' : 'Block everywhere'}" th:insert="~{fragments/ui :: icon(${f.blocked ? 'history' : 'ban'})}"></button>
             </form>
         </article>
     </div>
-    <a class="btn" th:if="${page > 1}" th:href="@{/admin/uploads(q=${q},blocked=${blocked},page=${page - 1})}">Previous</a>
-    <a class="btn" th:if="${more}" th:href="@{/admin/uploads(q=${q},blocked=${blocked},page=${page + 1})}">Next</a>
+    <a class="btn" th:if="${page > 1}" th:href="@{/admin/uploads(q=${q},blocked=${blocked},page=${page - 1})}" title="Previous" aria-label="Previous" th:insert="~{fragments/ui :: icon('arrow-left')}"></a>
+    <a class="btn" th:if="${more}" th:href="@{/admin/uploads(q=${q},blocked=${blocked},page=${page + 1})}" title="Next" aria-label="Next" th:insert="~{fragments/ui :: icon('arrow-right')}"></a>
 </main>
 </body>
 </html>

@@ -16,8 +16,8 @@
         <th:block th:replace="~{fragments/post-fields :: story}"></th:block>
         <th:block th:replace="~{fragments/post-fields :: details(${post.type})}"></th:block>
         <div class="actions">
-            <a class="btn" th:href="|/posts/${post.id}|">Cancel</a>
-            <button class="btn green" th:unless="${conflict}">Save changes</button>
+            <a class="btn" th:href="|/posts/${post.id}|" title="Cancel" aria-label="Cancel" th:insert="~{fragments/ui :: icon('x')}"></a>
+            <button class="btn green" th:unless="${conflict}" title="Save changes" aria-label="Save changes" th:insert="~{fragments/ui :: icon('save')}"></button>
         </div>
     </form>
 </main>

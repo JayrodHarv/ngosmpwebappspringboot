@@ -11,16 +11,16 @@
                 <span th:replace="~{fragments/player :: avatar(${player.id}, ${player.displayName}, ${player.avatarId})}"></span>
                 <div class="profile-controls" th:if="${viewer != null and viewer.id == player.id}"
                      sec:authorize="hasAuthority('USER_EDIT_OWN')">
-                    <a class="btn" href="/profile/edit">Edit profile</a>
-                    <a class="btn green" href="#change-picture">Change picture</a>
+                    <a class="btn" href="/profile/edit" title="Edit profile" aria-label="Edit profile" th:insert="~{fragments/ui :: icon('pencil')}"></a>
+                    <a class="btn green" href="#change-picture" title="Change picture" aria-label="Change picture" th:insert="~{fragments/ui :: icon('camera')}"></a>
                 </div>
             </div>
             <form id="change-picture" class="picture-form" th:if="${viewer != null and viewer.id == player.id}"
                   sec:authorize="hasAuthority('USER_EDIT_OWN')" th:action="@{/profile/picture}" method="post" enctype="multipart/form-data">
                 <div th:replace="~{profile/edit :: portrait}"></div>
                 <div class="actions">
-                    <a class="btn" th:href="@{/players/{id}(id=${player.id})}">Cancel</a>
-                    <button class="btn green">Save picture</button>
+                    <a class="btn" th:href="@{/players/{id}(id=${player.id})}" title="Cancel" aria-label="Cancel" th:insert="~{fragments/ui :: icon('x')}"></a>
+                    <button class="btn green" title="Save picture" aria-label="Save picture" th:insert="~{fragments/ui :: icon('save')}"></button>
                 </div>
             </form>
             <h1 th:text="${player.displayName}"></h1>
@@ -33,7 +33,7 @@
         <h2>Recent posts</h2>
         <p th:if="${recent.isEmpty()}">No published posts yet.</p>
         <a th:each="item : ${recent}" class="split" th:href="@{/posts/{id}(id=${item.id})}">
-            <b th:text="${item.title}"></b><small th:text="${#temporals.format(item.published, 'MMM d, yyyy')}"></small>
+            <b th:text="${item.title}"></b><small><time th:replace="~{fragments/ui :: timestamp(${item.published})}"></time></small>
         </a>
     </section>
 </main>

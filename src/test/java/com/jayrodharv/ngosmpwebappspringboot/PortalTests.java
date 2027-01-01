@@ -1,6 +1,7 @@
 package com.jayrodharv.ngosmpwebappspringboot;
 
 import java.util.UUID;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,8 +46,8 @@ class PortalTests {
 
     @Test
     void freshInstallSupportsRegistrationAndLogin() throws Exception {
-        mvc.perform(get("/auth/register")).andExpect(status().isOk());
-        mvc.perform(get("/auth/login")).andExpect(status().isOk());
+        mvc.perform(get("/auth/register")).andExpect(status().isOk()).andExpect(content().string(containsString(">Sign up</button>")));
+        mvc.perform(get("/auth/login")).andExpect(status().isOk()).andExpect(content().string(containsString(">Sign in</button>")));
         mvc.perform(get("/").session(member())).andExpect(status().isOk());
     }
 
@@ -233,10 +234,21 @@ class PortalTests {
     }
 
     @Test
+    void postSearchIncludesCreateButtonForMembersAndPreservesType() throws Exception {
+        var player = member();
+        for (String filter : List.of("", "?type=build", "?type=discussion", "?type=history")) {
+            mvc.perform(get("/feed" + filter).session(player)).andExpect(content().string(stringContainsInOrder(
+                    "class=\"row post-search\"", "href=\"/posts/new" + filter + "\"", "icons.svg#plus", "id=\"search\"", "id=\"sort\"")));
+        }
+        mvc.perform(get("/feed")).andExpect(content().string(containsString(">Sign in to post</a>")))
+                .andExpect(content().string(not(containsString("aria-label=\"Create post\""))));
+    }
+
+    @Test
     void communityPagesAndBuildDetailsUseRealPostData() throws Exception {
         var session = member();
         mvc.perform(get("/")).andExpect(content().string(containsString("A Minecraft server")))
-                .andExpect(content().string(containsString(">Register</a>")))
+                .andExpect(content().string(containsString(">Sign up</a>")))
                 .andExpect(content().string(not(containsString("Community"))));
         String title = "Castle " + UUID.randomUUID();
         String edit = mvc.perform(post("/posts").with(csrf()).session(session)
@@ -349,6 +361,84 @@ class PortalTests {
     }
 
     @Test
+    void likesAreUniqueScopedAndRankTheFeed() throws Exception {
+        var owner = member();
+        var reader = member();
+        String first = publish(owner, "history");
+        String other = publish(owner, "discussion");
+        mvc.perform(post(first + "/comments").session(reader).with(csrf()).param("body", "I like this"))
+                .andExpect(status().is3xxRedirection());
+        long id = jdbc.queryForObject("SELECT MAX(message_id) FROM message", Long.class);
+        String comment = "/comments/" + id + "/like";
+        for (String target : List.of(first + "/like", first + comment)) {
+            mvc.perform(post(target).session(reader).param("liked", "true")).andExpect(status().isForbidden());
+            for (var actor : List.of(reader, reader, owner)) {
+                mvc.perform(post(target).session(actor).with(csrf()).param("liked", "true"))
+                        .andExpect(status().is3xxRedirection());
+            }
+        }
+        mvc.perform(get(first).session(reader)).andExpect(content().string(stringContainsInOrder(
+                "Unlike", "2 likes", "I like this", "Unlike", "2 likes")));
+        mvc.perform(get("/feed").session(reader)).andExpect(content().string(stringContainsInOrder(
+                first + "/like", "aria-label=\"Unlike\"", "icons.svg#thumbs-up", "2 likes")));
+        mvc.perform(post(first + "/like").session(reader).with(csrf()).param("inline", "true").param("liked", "true"))
+                .andExpect(status().isOk()).andExpect(content().string("2"));
+        mvc.perform(get("/feed?sort=likes&q=Harbor")).andExpect(content().string(stringContainsInOrder(
+                first + "#comments", other + "#comments")));
+        mvc.perform(post(other + comment).session(reader).with(csrf()).param("liked", "true"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/posts/" + draft(owner, "Unpublished") + "/like").session(owner).with(csrf())
+                .param("liked", "true")).andExpect(status().isNotFound());
+        for (String target : List.of(first + "/like", first + comment)) {
+            mvc.perform(post(target).session(reader).with(csrf()).param("liked", "false"))
+                    .andExpect(status().is3xxRedirection());
+        }
+        mvc.perform(get(first).session(reader)).andExpect(content().string(not(containsString("Unlike"))))
+                .andExpect(content().string(stringContainsInOrder("1 like", "I like this", "1 like")));
+    }
+
+    @Test
+    void postAndCommentTimesIncludeUtcOffsetsAndTwelveHourFallbacks() throws Exception {
+        var author = member();
+        String url = publish(author, "discussion");
+        mvc.perform(post(url + "/comments").session(author).with(csrf()).param("body", "Hello"));
+        long id = Long.parseLong(url.substring(7));
+        jdbc.update("UPDATE post SET published_at='2026-06-10 17:35:10' WHERE post_id=?", id);
+        jdbc.update("UPDATE message JOIN post_comment USING(message_id) SET created_at='2026-06-11 00:05:10' WHERE post_id=?", id);
+        mvc.perform(get(url).session(author)).andExpect(content().string(stringContainsInOrder(
+                "datetime=\"2026-06-10T17:35:10Z\"", "5:35 PM UTC", "icons.svg#thumbs-up",
+                "icons.svg#pencil", "icons.svg#trash-2", "datetime=\"2026-06-11T00:05:10Z\"", "12:05 AM UTC")));
+    }
+
+    @Test
+    void commentMediaIsValidatedAndFollowsCommentVisibility() throws Exception {
+        var owner = member();
+        var reader = member();
+        String url = publish(owner, "discussion");
+        mvc.perform(get(url).session(reader)).andExpect(content().string(containsString("name=\"files\"")));
+        var image = new org.springframework.mock.web.MockMultipartFile("files", "world.webp", "image/webp",
+                getClass().getResourceAsStream("/static/images/world/6.webp"));
+        var video = new org.springframework.mock.web.MockMultipartFile("files", "world.mp4", "video/mp4",
+                getClass().getResourceAsStream("/static/images/world/grontburg.mp4"));
+        mvc.perform(multipart(url + "/comments").file(image).file("files", "invalid".getBytes())
+                .session(reader).with(csrf()).param("body", "Invalid batch")).andExpect(flash().attributeExists("commentError"));
+        mvc.perform(multipart(url + "/comments").file(image).file(video).session(reader).with(csrf())
+                .param("body", "See the harbor")).andExpect(status().is3xxRedirection());
+        long id = jdbc.queryForObject("SELECT MAX(message_id) FROM message", Long.class);
+        var files = jdbc.queryForList("SELECT file_id FROM message_file WHERE message_id=? ORDER BY sort_order", Long.class, id);
+        String src = "/media/" + url.substring(7) + "/comments/" + id + "/";
+        mvc.perform(get(url)).andExpect(content().string(not(containsString("Invalid batch"))))
+                .andExpect(content().string(stringContainsInOrder("See the harbor", src + files.get(0), src + files.get(1))));
+        mvc.perform(get(src + files.get(1)).header("Range", "bytes=0-15")).andExpect(status().isPartialContent());
+        mvc.perform(get(src + files.get(0))).andExpect(content().contentType("image/webp"));
+        jdbc.update("UPDATE file SET blocked=1 WHERE file_id=?", files.get(0));
+        mvc.perform(get(src + files.get(0))).andExpect(status().isNotFound());
+        mvc.perform(post(url + "/comments/" + id + "/delete").session(reader).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get(src + files.get(1))).andExpect(status().isNotFound());
+    }
+
+    @Test
     void commentsAndRepliesWorkOnPostsAndDiscussions() throws Exception {
         var author = member();
         var reader = member();
@@ -419,6 +509,17 @@ class PortalTests {
         mvc.perform(get(url + "?commentPage=2")).andExpect(content().string(containsString("Note [1]")))
             .andExpect(content().string(not(containsString("Private text"))))
             .andExpect(content().string(containsString("21 comments")));
+        long root = jdbc.queryForObject("SELECT message_id FROM message WHERE body='Note [1]'", Long.class);
+        long parent = root;
+        for (String text : List.of("First reply", "Nested reply", "Second reply")) {
+            mvc.perform(post(url + "/comments").session(owner).with(csrf()).param("body", text)
+                    .param("parentId", "" + parent).param("page", "2"))
+                    .andExpect(redirectedUrlPattern(url + "?commentPage=2#comment-*"));
+            parent = text.equals("Nested reply") ? root : jdbc.queryForObject("SELECT MAX(message_id) FROM message", Long.class);
+        }
+        mvc.perform(get(url)).andExpect(content().string(not(containsString("First reply"))));
+        mvc.perform(get(url + "?commentPage=2")).andExpect(content().string(stringContainsInOrder(
+                "Note [1]", "--depth:1", "First reply", "--depth:2", "Nested reply", "--depth:1", "Second reply")));
     }
 
     private int latestPlayer() {
@@ -641,7 +742,7 @@ class PortalTests {
         mvc.perform(get("/").session(voter)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("A Minecraft server")))
                 .andExpect(content().string(containsString("<progress")))
-                .andExpect(content().string(not(containsString(">Register</a>"))));
+                .andExpect(content().string(not(containsString(">Sign up</a>"))));
         mvc.perform(post(actions + "/cast").session(voter).with(csrf()).param("round", "1").param("option", ids.getLast()))
                 .andExpect(status().is3xxRedirection());
         org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(0,0,1), jdbc.queryForList(

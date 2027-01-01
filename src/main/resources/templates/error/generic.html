@@ -7,7 +7,7 @@
     <section class="panel padded error"><span class="badge" th:text="${statusCode}"></span>
         <h1 th:text="${errorType}"></h1><p th:text="${errorMessage}"></p>
         <p>Reference: <code th:text="${requestId}"></code></p>
-        <a class="btn green" href="/"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#house"></use></svg> Back to Home</a>
+        <a class="btn green" href="/" title="Back to Home" aria-label="Back to Home" th:insert="~{fragments/ui :: icon('house')}"></a>
     </section>
 </main>
 </body>

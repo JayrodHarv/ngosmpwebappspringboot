@@ -1,4 +1,27 @@
 // Shared interaction for server-rendered pages.
+const localClock = new Intl.DateTimeFormat('en-US', {
+    year:'numeric', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true
+});
+for (const time of document.querySelectorAll('time.utc[datetime]')) {
+    const instant = new Date(time.dateTime);
+    if (!Number.isNaN(instant.getTime())) {
+        time.textContent = localClock.format(instant);
+        time.title = localClock.resolvedOptions().timeZone;
+    }
+}
+
+function setButtonIcon(button, icon, label) {
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('icon');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(svg.namespaceURI, 'use');
+    use.setAttribute('href', `/images/icons.svg#${icon}`);
+    svg.append(use);
+    button.replaceChildren(svg);
+}
+
 const current = new URL(location.href);
 for (const link of document.querySelectorAll('.bar nav a')) {
     const target = new URL(link.href);
@@ -26,18 +49,65 @@ for (const avatar of document.querySelectorAll('[data-player]')) {
 }
 
 document.querySelector('#sort')?.addEventListener('change', e => e.target.form.requestSubmit());
+for (const form of document.querySelectorAll('.likes form')) {
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = form.querySelector('button');
+        if (button.disabled) return;
+        const liked = button.value === 'true';
+        const data = new FormData(form);
+        data.set('liked', String(liked));
+        data.set('inline', 'true');
+        button.disabled = true;
+        try {
+            const response = await fetch(form.action, {method:'POST', body:data});
+            if (!response.ok || response.redirected) throw new Error();
+            const count = await response.json();
+            const counter = form.parentElement.querySelector('.like-count');
+            counter.textContent = count;
+            counter.setAttribute('aria-label', `${count} ${count === 1 ? 'like' : 'likes'}`);
+            button.value = String(!liked);
+            button.setAttribute('aria-pressed', String(liked));
+            button.title = liked ? 'Unlike' : 'Like';
+            button.setAttribute('aria-label', button.title);
+        } catch {
+            window.alert('Could not update your like. Refresh the page and try again.');
+        } finally {
+            button.disabled = false;
+        }
+    });
+}
+
+for (const details of document.querySelectorAll('.remove-post, .comment-actions details, #ballot details')) {
+    const summary = details.querySelector('summary');
+    const icon = summary.querySelector('use').getAttribute('href').split('#')[1];
+    const label = summary.title;
+    details.addEventListener('toggle', () => setButtonIcon(summary, details.open ? 'x' : icon, details.open ? 'Cancel' : label));
+}
+for (const input of document.querySelectorAll('.comment-upload input')) {
+    input.addEventListener('change', () => {
+        const files = Array.from(input.files);
+        const total = files.reduce((bytes, file) => bytes + file.size, 0);
+        input.closest('label').querySelector('span').textContent = files.length
+            ? files.map(file => file.name).join(', ') : 'Up to 4 files · 50 MB total';
+        input.setCustomValidity(files.length > 4 || total > 50 * 1024 * 1024
+            ? 'Choose up to four files totaling 50 MB or less.' : '');
+        input.reportValidity();
+    });
+}
 document.querySelector('#layout')?.addEventListener('click', e => {
     const compact = document.querySelector('.entries').classList.toggle('compact');
     e.currentTarget.setAttribute('aria-pressed', compact);
     e.currentTarget.querySelector('use').setAttribute('href', '/images/icons.svg#' + (compact ? 'list' : 'grid-2x2'));
 });
-document.querySelector('.share')?.addEventListener('click', async e => {
-    const button = e.currentTarget;
+for (const button of document.querySelectorAll('.share')) button.addEventListener('click', async () => {
+    const url = new URL(button.dataset.url, location.origin).href;
     try {
-        await navigator.clipboard.writeText(location.href.split('#')[0]);
-        button.textContent = 'Copied!';
+        await navigator.clipboard.writeText(url);
+        setButtonIcon(button, 'check', 'Copied!');
+        setTimeout(() => setButtonIcon(button, 'share-2', 'Copy link'), 1800);
     } catch {
-        window.prompt('Copy the post link:', location.href.split('#')[0]);
+        window.prompt('Copy the post link:', url);
     }
 });
 

@@ -2,11 +2,11 @@
     <p sec:authorize="!hasAuthority('IMAGE_CREATE')">Your account cannot upload media.</p>
     <div class="upload-grid" sec:authorize="hasAuthority('IMAGE_CREATE')">
         <label class="drop" tabindex="0">
-            <b>Drag &amp; drop files here</b> or <span class="btn green">Choose Files</span>
+            <b>Drag &amp; drop files here</b> or <span class="btn green" title="Choose Files" aria-label="Choose Files" th:insert="~{fragments/ui :: icon('upload')}"></span>
             <small>JPG, PNG, WebP · MP4, MOV or WebM · 50 MB per file</small>
             <input type="file" multiple hidden accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm">
         </label>
-        <div class="tips"><b>Tips</b><ul><li>Attach up to 20 images or videos.</li><li>The first item is the cover.</li><li>Use Earlier and Later to reorder files or choose a new cover.</li><li>Uploads are saved separately from the text.</li></ul></div>
+        <div class="tips"><b>Tips</b><ul><li>Attach up to 20 images or videos.</li><li>The first item is the cover.</li><li>Use the arrows to reorder files or the star to choose a new cover.</li><li>Uploads are saved separately from the text.</li></ul></div>
     </div>
     <p class="progress" role="status"></p>
     <p class="failures" role="alert"></p>

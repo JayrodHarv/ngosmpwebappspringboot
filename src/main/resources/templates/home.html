@@ -16,8 +16,8 @@
         </div>
         <div class="tour" hidden>
             <span id="location-name">No Go Outside</span>
-            <button type="button" id="tour-play">Play</button>
-            <button type="button" id="tour-next" aria-label="Next flythrough">Next</button>
+            <button type="button" id="tour-play" title="Play" aria-label="Play" th:insert="~{fragments/ui :: icon('play')}"></button>
+            <button type="button" id="tour-next" title="Next flythrough" aria-label="Next flythrough" th:insert="~{fragments/ui :: icon('skip')}"></button>
         </div>
     </section>
     <div class="home-grid">
@@ -33,7 +33,7 @@
         <aside>
             <section class="panel" sec:authorize="isAnonymous() or hasAuthority('VOTE_VIEW')">
                 <div class="split"><span class="kicker">● &nbsp; Server vote</span>
-                    <time class="utc" th:if="${poll != null and poll.end != null}" th:text="${poll.end}"></time>
+                    <th:block th:if="${poll != null and poll.end != null}"><time th:replace="~{fragments/ui :: timestamp(${poll.end})}"></time></th:block>
                 </div>
                 <th:block th:if="${poll != null}">
                     <h3 th:text="${poll.title}"></h3>
@@ -55,7 +55,8 @@
                 <h3>Latest discussions</h3>
                 <a class="topic" th:each="topic : ${discussions}" th:href="|/posts/${topic.id}|">
                     <b th:text="${topic.title}"></b>
-                    <span th:text="|${topic.commentCount} ${topic.commentCount == 1 ? 'reply' : 'replies'} · ${#temporals.format(topic.publishedAt, 'MMM d')}|"></span>
+                    <span>[[${topic.commentCount}]] [[${topic.commentCount == 1 ? 'reply' : 'replies'}]] ·
+                        <time th:replace="~{fragments/ui :: timestamp(${topic.publishedAt})}"></time></span>
                 </a>
                 <p th:if="${discussions.isEmpty()}">No discussions yet.</p>
                 <a class="btn" href="/feed?type=discussion">Browse discussions</a>

@@ -14,7 +14,7 @@
             <div><b th:text="|Player #${player.id} · ${player.status}|"></b>
                 <p th:unless="${editable}">This account is read-only for you.</p></div>
             <form method="post" th:action="|/admin/users/${player.id}/status|" th:if="${editable and player.status != 'INACTIVE'}" sec:authorize="hasAuthority('USER_LOCK')">
-                <button class="btn" name="status" th:value="${player.status == 'ACTIVE' ? 'LOCKED' : 'ACTIVE'}" th:text="${player.status == 'ACTIVE' ? 'Lock account' : 'Unlock account'}"></button>
+                <button class="btn" name="status" th:value="${player.status == 'ACTIVE' ? 'LOCKED' : 'ACTIVE'}" th:title="${player.status == 'ACTIVE' ? 'Lock account' : 'Unlock account'}" th:attr="aria-label=${player.status == 'ACTIVE' ? 'Lock account' : 'Unlock account'}" th:insert="~{fragments/ui :: icon(${player.status == 'ACTIVE' ? 'lock' : 'unlock'})}"></button>
             </form>
         </div>
     </section>
@@ -28,7 +28,7 @@
                 <label class="confirm-staff" th:if="${!member and (item.name == 'ADMIN' or item.name == 'MODERATOR')}">
                     <input type="checkbox" required> Confirm staff access
                 </label>
-                <button class="btn" name="action" th:value="${member ? 'remove' : 'add'}" th:text="${member ? 'Revoke' : 'Assign'}"></button>
+                <button class="btn" name="action" th:value="${member ? 'remove' : 'add'}" th:title="${member ? 'Revoke' : 'Assign'}" th:attr="aria-label=${member ? 'Revoke' : 'Assign'}" th:insert="~{fragments/ui :: icon(${member ? 'x' : 'plus'})}"></button>
             </form>
         </div>
     </section>

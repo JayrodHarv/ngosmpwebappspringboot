@@ -8,7 +8,7 @@
             <label>Name<input name="choiceTitle" maxlength="255" th:value="${choice.title}"></label>
             <label>Description (optional)<textarea name="choiceDescription" rows="2" maxlength="2000" th:text="${choice.description}"></textarea></label>
             <input th:each="image : ${choice.images}" type="hidden" class="saved-image" th:value="${image}">
-            <button class="remove-choice" type="button">Remove option</button>
+            <button class="remove-choice" type="button" title="Remove option" aria-label="Remove option" th:insert="~{fragments/ui :: icon('trash-2')}"></button>
         </fieldset>
     </div>
     <template id="blank-choice">
@@ -16,10 +16,10 @@
             <legend>Option</legend>
             <label>Name<input name="choiceTitle" maxlength="255" placeholder="Option name"></label>
             <label>Description (optional)<textarea name="choiceDescription" rows="2" maxlength="2000"></textarea></label>
-            <button class="remove-choice" type="button">Remove option</button>
+            <button class="remove-choice" type="button" title="Remove option" aria-label="Remove option" th:insert="~{fragments/ui :: icon('trash-2')}"></button>
         </fieldset>
     </template>
-    <button class="btn add-choice" type="button">+ Add option</button>
+    <button class="btn add-choice" type="button" title="+ Add option" aria-label="+ Add option" th:insert="~{fragments/ui :: icon('plus')}"></button>
     <label for="maxSelections">Maximum choices per player</label>
     <input type="number" min="1" max="20" id="maxSelections" name="maxSelections" th:value="${pollDraft.maxSelections}">
     <p>Use 1 for a single choice. Leave either date blank to start immediately or close manually.</p>

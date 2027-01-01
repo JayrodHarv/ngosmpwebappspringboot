@@ -15,9 +15,7 @@
     <div class="mb-4">
         <div class="d-flex justify-content-between align-items-start flex-wrap">
             <div class="flex-grow-1">
-                <a th:href="@{/votes}" class="btn btn-link text-decoration-none px-0 mb-2">
-                    Back to Votes
-                </a>
+                <a th:href="@{/votes}" class="btn btn-link text-decoration-none px-0 mb-2" title="Back to Votes" aria-label="Back to Votes" th:insert="~{fragments/ui :: icon('arrow-left')}"></a>
                 <h1 th:text="${vote.description}" class="mb-2">Vote Title</h1>
                 <div class="mb-3">
                     <span th:if="${vote.active}" class="badge bg-success me-2">
@@ -40,14 +38,10 @@
             
             <!-- Action buttons for draft votes -->
             <div th:if="${vote.draft and canEdit}" class="mt-2 mt-md-0">
-                <a th:href="@{/votes/{id}/edit(id=${vote.voteId})}" class="btn btn-warning me-2">
-                    <i class="bi bi-pencil"></i> Edit Vote
-                </a>
+                <a th:href="@{/votes/{id}/edit(id=${vote.voteId})}" class="btn btn-warning me-2" title="Edit Vote" aria-label="Edit Vote" th:insert="~{fragments/ui :: icon('pencil')}"></a>
                 <form th:action="@{/votes/{id}/publish(id=${vote.voteId})}" method="post" class="d-inline"
                       onsubmit="return confirmPublish();">
-                    <button type="submit" class="btn btn-success">
-                        <i class="bi bi-rocket"></i> Publish Vote
-                    </button>
+                    <button type="submit" class="btn btn-success" title="Publish Vote" aria-label="Publish Vote" th:insert="~{fragments/ui :: icon('send')}"></button>
                 </form>
             </div>
             
@@ -55,9 +49,7 @@
             <form th:action="@{/votes/{id}/delete(id=${vote.voteId})}" method="post" 
                   onsubmit="return confirmDelete('${vote.voteId}');"
                   class="mt-2 mt-md-0">
-                <button type="submit" class="btn btn-danger">
-                    <i class="bi bi-trash"></i> Delete Vote
-                </button>
+                <button type="submit" class="btn btn-danger" title="Delete Vote" aria-label="Delete Vote" th:insert="~{fragments/ui :: icon('trash-2')}"></button>
             </form>
         </div>
         
@@ -69,13 +61,13 @@
                         <p class="mb-1">
                             <i class="bi bi-calendar3"></i> 
                             <strong>Start:</strong> 
-                            <span th:if="${vote.startTime}" th:text="${#temporals.format(vote.startTime, 'MMM dd, yyyy HH:mm')}">Start Date</span>
+                            <th:block th:if="${vote.startTime}"><time th:replace="~{fragments/ui :: timestamp(${vote.startTime})}"></time></th:block>
                             <span th:unless="${vote.startTime}" class="text-muted">Not set (will start when published)</span>
                         </p>
                         <p class="mb-0">
                             <i class="bi bi-calendar-x"></i> 
                             <strong>End:</strong> 
-                            <span th:if="${vote.endTime}" th:text="${#temporals.format(vote.endTime, 'MMM dd, yyyy HH:mm')}">End Date</span>
+                            <th:block th:if="${vote.endTime}"><time th:replace="~{fragments/ui :: timestamp(${vote.endTime})}"></time></th:block>
                             <span th:unless="${vote.endTime}" class="text-muted">No end date set</span>
                         </p>
                     </div>
@@ -138,9 +130,7 @@
                             </div>
                             
                             <div class="mt-4">
-                                <button type="submit" class="btn btn-primary btn-lg">
-                                    <i class="bi bi-check2-circle"></i> Cast Your Vote
-                                </button>
+                                <button type="submit" class="btn btn-primary btn-lg" title="Cast Your Vote" aria-label="Cast Your Vote" th:insert="~{fragments/ui :: icon('circle-check')}"></button>
                             </div>
                         </form>
                     </div>
