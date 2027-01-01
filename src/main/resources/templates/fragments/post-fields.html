@@ -8,12 +8,76 @@
 </th:block>
 
 <th:block th:fragment="details(type)">
+    <th:block th:unless="${type == 'world'}">
+        <label for="worldId">World (optional)</label>
+        <select th:field="*{worldId}">
+            <option value="">No world</option>
+            <option th:each="w : ${worlds}" th:value="${w.id}" th:text="${w.title}"></option>
+        </select>
+        <p class="danger" th:errors="*{worldId}"></p>
+    </th:block>
+    <div th:if="${type == 'discussion'}">
+        <label for="eventDate">Event date (optional)</label>
+        <p>When did this happen? Leave blank to use the publication date on the timeline.</p>
+        <input type="date" th:field="*{eventDate}">
+        <p class="danger" th:if="${#fields.hasErrors('eventDate')}">Check the date.</p>
+    </div>
+    <div th:if="${type == 'world'}">
+        <label for="choose-world-color">Timeline color</label>
+        <input type="hidden" th:field="*{color}" th:attr="data-original=${draft != null ? draft.color : post.color}">
+        <button type="button" class="btn" id="choose-world-color">Choose a color</button>
+        <noscript>Enable JavaScript to choose a timeline color.</noscript>
+        <p class="danger" th:errors="*{color}"></p>
+        <h3>Play history</h3>
+        <p>Add a period for each visit. Leave the end blank if unknown or still playing.</p>
+        <div id="visits">
+            <div class="visit" th:each="period,i : ${form?.periods}">
+                <div th:if="${period != null}">
+                    <label>Start date *<input type="date" th:name="|periods[${i.index}].start|" th:value="${period.start}"></label>
+                    <label class="row"><input type="checkbox" th:name="|periods[${i.index}].estimatedStart|" th:checked="${period.estimatedStart}" value="true"> Estimated</label>
+                </div>
+                <div th:if="${period != null}">
+                    <label>End date<input type="date" th:name="|periods[${i.index}].end|" th:value="${period.end}"></label>
+                    <label class="row"><input type="checkbox" th:name="|periods[${i.index}].estimatedEnd|" th:checked="${period.estimatedEnd}" value="true"> Estimated</label>
+                </div>
+                <button type="button" class="btn">Remove</button>
+            </div>
+        </div>
+        <p th:if="${#fields.hasErrors('periods*')}" class="danger">Check the play periods. Each needs a unique start date and an end date no earlier than its start.</p>
+        <button type="button" class="btn" id="add-visit">+ Add play period</button>
+    </div>
     <div class="build-fields" th:if="${type == 'build'}">
         <div><label for="x">Coordinates</label><p>Where is this build located?</p>
             <div class="row"><input type="number" placeholder="X" aria-label="X" th:field="*{x}"><input type="number" placeholder="Y" aria-label="Y" th:field="*{y}"><input type="number" placeholder="Z" aria-label="Z" th:field="*{z}"></div>
             <p class="danger" th:if="${#fields.hasErrors('x') or #fields.hasErrors('y') or #fields.hasErrors('z')}">Check the coordinates.</p></div>
         <div><label for="dateBuilt">Date Built</label><p>When was this built?</p><input type="date" th:field="*{dateBuilt}"><p class="danger" th:if="${#fields.hasErrors('dateBuilt')}">Check the date.</p></div>
     </div>
-    <label for="tags">Tags</label><p>Separate up to 10 tags with commas.</p>
-    <input th:field="*{tags}" placeholder="Medieval, Harbor, Survival"><p class="danger" th:errors="*{tags}"></p>
+    <div class="tag-picker">
+        <label for="tags">Tags</label>
+        <p id="tag-help">Separate up to 10 tags with commas. Each can have up to 50 characters.</p>
+        <input th:field="*{tags}" placeholder="Medieval, Harbor, Survival" aria-describedby="tag-help">
+        <input type="hidden" th:field="*{tagColors}" disabled>
+        <div class="tag-control" hidden>
+            <div class="tags" id="chosen-tags"></div>
+            <input id="tag-search" type="text" role="combobox" autocomplete="off" aria-autocomplete="list"
+                   aria-controls="tag-options" aria-expanded="false" aria-describedby="tag-help tag-status" placeholder="Search or create a tag…">
+            <button type="button" aria-label="Show tags" aria-controls="tag-options" aria-expanded="false">⌄</button>
+        </div>
+        <div role="listbox" id="tag-options" aria-label="Available tags" aria-multiselectable="true" hidden>
+            <div th:each="tag : ${tagOptions}" role="option" th:attr="data-color=${tag.color()}" th:text="${tag.name}"></div>
+        </div>
+        <small id="tag-status" role="status"></small>
+        <p class="danger" th:errors="*{tags}"></p>
+        <p class="danger" th:errors="*{tagColors}"></p>
+    </div>
+    <dialog id="palette" class="panel" aria-labelledby="palette-title" th:attr="data-colors=${freeColors}">
+        <h2 id="palette-title"></h2>
+        <p>Only available colors are shown. Colors already used by worlds or tags are hidden, and shades are spaced apart to make them easier to tell apart.</p>
+        <div class="color-grid" role="radiogroup" aria-label="Available colors"></div>
+        <div class="row palette-actions">
+            <span class="tag-option-pill" id="color-preview" aria-live="polite"></span>
+            <button type="button" class="btn" id="cancel-color">Cancel</button>
+            <button type="button" class="btn green" id="apply-color">Apply</button>
+        </div>
+    </dialog>
 </th:block>

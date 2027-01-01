@@ -53,11 +53,14 @@
             </section>
             <section class="panel">
                 <h3>Latest discussions</h3>
-                <a class="topic" th:each="topic : ${discussions}" th:href="|/posts/${topic.id}|">
-                    <b th:text="${topic.title}"></b>
-                    <span>[[${topic.commentCount}]] [[${topic.commentCount == 1 ? 'reply' : 'replies'}]] ·
-                        <time th:replace="~{fragments/ui :: timestamp(${topic.publishedAt})}"></time></span>
-                </a>
+                <div class="topic" th:each="post : ${discussions}">
+                    <a th:href="|/posts/${post.id}|">
+                        <b th:text="${post.title}"></b>
+                        <span>[[${post.commentCount}]] [[${post.commentCount == 1 ? 'reply' : 'replies'}]] ·
+                            <time th:replace="~{fragments/ui :: timestamp(${post.publishedAt})}"></time></span>
+                    </a>
+                    <div th:replace="~{fragments/entry :: tags}"></div>
+                </div>
                 <p th:if="${discussions.isEmpty()}">No discussions yet.</p>
                 <a class="btn" href="/feed?type=discussion">Browse discussions</a>
             </section>

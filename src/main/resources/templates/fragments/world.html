@@ -1,0 +1,16 @@
+<div th:fragment="periods(items)" class="play-dates">
+    <p th:each="visit : ${items}" th:attr="data-start=${visit.start},data-end=${visit.end}">
+        <span th:if="${visit.estimatedStart}">Est.</span> [[${#temporals.format(visit.start,'MMM d, yyyy')}]]
+        — <span th:if="${visit.end != null and visit.estimatedEnd}">Est.</span>
+        [[${visit.end == null ? 'Open end' : #temporals.format(visit.end,'MMM d, yyyy')}]]
+    </p>
+</div>
+<div th:fragment="entries(items)" class="history-entries">
+    <a th:each="item : ${items}" th:href="|/posts/${item.id}|" th:attr="data-kind=${item.type},data-date=${item.date}">
+        <time th:text="${#temporals.format(item.date,'MMM d, yyyy')}"></time>
+        <img th:if="${item.image != null}" th:src="|/media/${item.id}/${item.image}|" loading="lazy" alt="">
+        <span><b th:text="${item.title}"></b><small th:text="${item.author}"></small></span>
+        <span class="badge" th:text="${item.type}"></span>
+    </a>
+    <p>No posts for this selection.</p>
+</div>

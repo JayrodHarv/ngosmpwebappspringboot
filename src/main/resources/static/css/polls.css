@@ -8,7 +8,6 @@
 .poll-card h2 { margin:12px 0 6px }
 .poll-card h2 a { color:var(--ink) }
 .poll-card small,#poll-zone { color:var(--muted) }
-.badge[data-kind=vote] { color:var(--purple); background:var(--purple-bg) }
 
 /* Ballot builder */
 #poll-editor,#option-images { margin:22px 0 }

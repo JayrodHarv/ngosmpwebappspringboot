@@ -1,0 +1,88 @@
+/* Keep the additional navigation item on a single scrollable row on phones. */
+@media(max-width:540px) { .bar nav { flex-wrap:nowrap; gap:18px } }
+@media(min-width:1051px) and (max-width:1250px) {
+    .bar nav { gap:14px; font-size:14px }
+    .bar .wrap { width:95%; gap:10px }
+}
+#world-filter { text-overflow:ellipsis }
+.visit { display:flex; align-items:center; gap:16px; margin:16px 0; padding:14px; border-radius:14px; background:var(--raised) }
+.visit div { flex:1 }
+.visit label { margin:4px 0 }
+.visit input[type=date] { margin:6px 0 12px }
+.visit .row { font-weight:500 }
+.visit:only-child button { display:none }
+#choose-world-color { margin-bottom:20px; background:var(--pill,var(--surface)); color:var(--pill-ink,var(--ink)) }
+.world-banner { width:100%; height:clamp(130px,24vw,280px); object-fit:cover; border-radius:14px; margin:20px 0 }
+.world-posts { margin:22px 0 }
+.world-posts .split,.history .heading { flex-wrap:wrap }
+.world-filters { flex-wrap:wrap; margin:16px 0 }
+.world-filters select { width:auto; max-width:100% }
+.history-entries img { width:78px; height:52px; object-fit:cover; border-radius:8px; flex:none }
+.history-entries a { display:flex; align-items:center; gap:16px; padding:16px 0; border-top:1px solid var(--line) }
+.history-entries a:hover { text-decoration:none; color:var(--ink) }
+.history-entries small,.history-entries time { color:var(--muted); display:block; font-size:13px }
+.history-entries time { flex:none; width:94px }
+.history-entries b { overflow-wrap:anywhere }
+.history-entries .badge { flex:none; margin-left:auto }
+.history-entries:has(a:not([hidden])) p { display:none }
+.history-tools { flex-wrap:wrap; margin:24px 0 16px }
+.history-tools select { width:auto; padding:10px 14px; font-weight:650; font-size:14px }
+#history-search { flex:1 1 210px; max-width:420px; background:var(--surface) }
+#history-year { margin-left:auto }
+.history-tools .panel { gap:2px; padding:4px; border-radius:14px }
+.history-tools button { font-weight:700; font-size:14px; padding:9px 16px; border-radius:10px; color:var(--muted) }
+.history-tools button:hover,.history-tools [aria-pressed=true] { background:var(--tint); color:var(--link) }
+#history-zoom button { padding-inline:10px }
+#history-list h2 { margin:28px 0 14px }
+.world-card { margin:12px 0; padding:18px }
+.world-card summary { display:flex; align-items:center; gap:18px; list-style:none }
+.world-card summary::after { content:'+'; color:var(--link); font-size:22px }
+.world-card[open] summary::after { content:'−' }
+.world-card summary img { width:122px; height:78px; border-radius:10px; object-fit:cover; border-bottom:5px solid var(--world,var(--link)) }
+.world-card summary:hover h3 { color:var(--link) }
+.world-count { color:var(--muted); margin-left:auto; white-space:nowrap; flex:none }
+.world-link { display:inline-block; margin:14px 0; font-weight:700 }
+.play-dates p { font-size:14px; margin:4px 0 }
+.story .play-dates { margin:14px 0 20px; border-left:3px solid var(--link); padding-left:14px }
+#graphic { overflow:hidden }
+#graphic>p { font-size:13px; margin:14px 20px }
+#history-scroll { overflow:auto; scrollbar-color:var(--outline) var(--surface) }
+#chart>div { display:grid; grid-template-columns:78px 1fr; border-bottom:1px solid var(--line) }
+#chart strong,#chart>div:first-child span { display:grid; place-items:center }
+#chart strong { position:sticky; left:0; background:var(--surface); z-index:2; border-right:1px solid var(--line); font-size:16px }
+#chart>div:first-child div { display:grid; grid-template-columns:repeat(12,1fr) }
+#chart>div:first-child :is(strong,span) { height:46px; background:var(--raised); color:var(--muted); font-size:13px; font-weight:700 }
+#chart>div:not(:first-child)>div {
+    position:relative;
+    background:linear-gradient(to left,var(--line) 1px,transparent 1px) 0 0 / calc(100% / 12) 100%;
+}
+#chart .duration {
+    position:absolute; display:flex; align-items:center; justify-content:center; background:var(--world);
+    height:30px; border-radius:7px; color:black; font-size:13px; font-weight:800; letter-spacing:-.25px
+}
+#chart .duration span { position:absolute; white-space:nowrap; width:max-content; max-width:260px; overflow:hidden; text-overflow:ellipsis }
+#chart .duration:hover,#chart .duration:focus-visible { outline:2px solid var(--world); outline-offset:3px }
+#chart .duration.open-end { background:none; border-left:3px dashed var(--world); border-radius:0 }
+#chart .duration.dark-bar { color:white }
+#chart .dark-bar:is(.before,.after) span { color:var(--ink) }
+#chart .before span { right:calc(100% + 8px) }
+#chart .after span { left:calc(100% + 8px) }
+#chart :is(.before,.after) span { color:color-mix(in srgb,var(--world) 78%,var(--ink)) }
+[data-theme=light] #chart :is(.before,.after) span { color:color-mix(in srgb,var(--world) 45%,var(--ink)) }
+.post-pin { position:absolute; top:0; font-size:12px; width:16px; text-align:center }
+button.post-pin { background:var(--tint); color:var(--link); font-weight:800; border-radius:10px; min-width:18px; width:auto; padding:0 4px }
+@media(max-width:650px) {
+    .visit { display:block }
+    .history-tools { gap:8px }
+    #history-search { order:1; flex-basis:100%; max-width:none }
+    .history-tools button { padding-inline:9px }
+    #history-zoom,#history-group { margin-left:auto }
+    #chart>div { grid-template-columns:58px 1fr }
+    .world-card { padding:14px }
+    .world-card summary,.history-entries a { gap:10px }
+    .world-card summary img { width:62px; height:62px; flex:none }
+    .world-card h3 { font-size:17px }
+    .history-entries img { width:44px; height:44px }
+    .world-count,.history-entries .badge { display:none }
+    .play-dates p { font-size:12px }
+}

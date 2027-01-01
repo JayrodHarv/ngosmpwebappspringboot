@@ -6,10 +6,13 @@
 <main layout:fragment="content" class="wrap reader">
         <article class="panel story">
             <header class="post-head">
-                <a class="icon-action" href="/feed" title="Back to feed" aria-label="Back to feed" th:insert="~{fragments/ui :: icon('arrow-left')}"></a>
+                <a class="icon-action" th:href="${post.type == 'world' ? '/timeline' : '/feed'}" title="Back" aria-label="Back" th:insert="~{fragments/ui :: icon('arrow-left')}"></a>
                 <div th:replace="~{fragments/entry :: identity(${post.publishedAt})}"></div>
             </header>
+            <img th:if="${post.type == 'world'}" class="world-banner" alt=""
+                 th:src="${banner == null} ? '/images/world/panorama.webp' : |/media/${post.id}/${banner.id}|">
             <h1 th:text="${post.title}"></h1>
+            <p th:if="${post.eventDate != null}">Event date · [[${#temporals.format(post.eventDate,'MMM d, yyyy')}]]</p>
             <div class="build-meta" th:if="${post.dateBuilt != null or post.x != null or post.y != null or post.z != null}">
                 <span th:if="${post.dateBuilt}"><svg th:replace="~{fragments/ui :: icon('calendar-days')}"></svg>
                     Built [[${#temporals.format(post.dateBuilt, 'MMM d, yyyy')}]]</span>
@@ -24,7 +27,11 @@
             <th:block th:if="${ballot != null}">
                 <section th:replace="~{poll/ballot :: ballot}"></section>
             </th:block>
-            <div th:replace="~{fragments/comments :: gallery(${attachments}, |/media/${post.id}|)}"></div>
+            <th:block th:if="${post.type == 'world'}">
+                <h3>Play history</h3>
+                <div th:replace="~{fragments/world :: periods(${periods})}"></div>
+            </th:block>
+            <div th:replace="~{fragments/comments :: gallery(${gallery == null ? attachments : gallery}, |/media/${post.id}|)}"></div>
             <div th:replace="~{fragments/entry :: tags}"></div>
             <div class="post-actions" id="post-like">
                 <div th:replace="~{fragments/comments :: like(|/posts/${post.id}/like|, ${post.likeCount}, ${comments.postLiked})}"></div>
@@ -43,9 +50,27 @@
             </div>
         </article>
     <section id="manage" class="panel padded" th:if="${canManage}"><h2>Manage media</h2>
+        <p th:if="${post.type == 'world'}">The first image is the banner. Star an image to make it the banner.</p>
         <p>This post is public. Media changes are visible immediately.</p>
         <section th:replace="~{fragments/media :: editor(${post.id})}"></section>
         <a class="btn" th:href="@{/posts/{id}(id=${post.id})}" title="Done" aria-label="Done" th:insert="~{fragments/ui :: icon('check')}"></a>
+    </section>
+    <section th:if="${post.type == 'world'}" class="panel padded world-posts">
+        <div class="split">
+            <h2>World posts</h2>
+            <a class="btn green" th:href="@{/posts/new(worldId=${post.id})}" sec:authorize="hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')">+ Create post</a>
+        </div>
+        <div class="row world-filters">
+            <select id="world-type" aria-label="Filter world posts">
+                <option value="">All posts</option><option value="build">Builds</option><option value="discussion">Discussions</option>
+            </select>
+            <select id="world-period" aria-label="Filter by play period" th:if="${periods.size() > 1}">
+                <option value="">All visits</option>
+                <option th:each="p : ${periods}" th:value="${p.start}" th:attr="data-end=${p.end}"
+                        th:text="|${#temporals.format(p.start,'MMM d, yyyy')} — ${p.end == null ? 'Open end' : #temporals.format(p.end,'MMM d, yyyy')}|"></option>
+            </select>
+        </div>
+        <div th:replace="~{fragments/world :: entries(${worldPosts})}"></div>
     </section>
     <section th:replace="~{fragments/comments :: thread}"></section>
 </main>

@@ -38,6 +38,12 @@
                     <input id="kind" th:if="${draft != null}" readonly th:value="${#strings.capitalize(draft.type)}">
                     <div class="notice"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#info"></use></svg> <span th:text="${draft == null ? 'Next saves a private draft and locks your post type.' : 'Only you can see this draft. Save your edits before leaving.'}"></span></div>
                     <th:block th:replace="~{fragments/post-fields :: story}"></th:block>
+                    <th:block th:if="${draft == null and form?.worldId != null}">
+                        <input type="hidden" th:field="*{worldId}">
+                        <th:block th:each="w : ${worlds}">
+                            <p th:if="${w.id == form.worldId}">World: <b th:text="${w.title}"></b> · Change in Post Details.</p>
+                        </th:block>
+                    </th:block>
                 </div>
                 <div class="actions">
                     <button class="btn" type="submit" title="Save Draft" aria-label="Save Draft" th:insert="~{fragments/ui :: icon('save')}"></button>
@@ -58,6 +64,7 @@
                 </section>
                 <section class="step panel">
                     <h2>Step 3: Add Media</h2><p>Upload images and videos to showcase your post.</p>
+                    <p th:if="${draft.type == 'world'}">Optional banner: upload a landscape image. The first image is your banner. Use the star to change it.</p>
                     <section th:replace="~{fragments/media :: editor(${draft.id})}"></section>
                     <section id="option-images" th:if="${draft.type == 'vote'}">
                         <h3>Option images</h3>

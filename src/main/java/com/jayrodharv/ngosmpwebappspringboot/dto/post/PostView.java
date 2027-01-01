@@ -6,12 +6,14 @@ import java.util.List;
 
 public record PostView(long id, String title, String body, String type, String author,
                        Long avatarId, long commentCount, long likeCount, long revision, LocalDateTime publishedAt, LocalDateTime updatedAt,
-                       int ownerId, String tags, Integer x, Integer y, Integer z, LocalDate dateBuilt) {
-    public List<String> labels() {
-        return tags == null ? List.of() : List.of(tags.split(", "));
+                       int ownerId, List<PostTag> labels, Integer x, Integer y, Integer z, LocalDate dateBuilt,
+                       Long worldId, String worldTitle, String worldColor, LocalDate eventDate, String color, boolean systemAuthor) {
+    public String worldStyle() {
+        return PostTag.pillStyle(worldColor);
     }
 
-    public PostForm form() {
-        return new PostForm(title, body, tags, x, y, z, dateBuilt);
+    public PostForm form(List<PostForm.Period> periods) {
+        String tags = String.join(",", labels.stream().map(PostTag::name).toList());
+        return new PostForm(title, body, tags, x, y, z, dateBuilt,worldId,eventDate,color,periods,null);
     }
 }

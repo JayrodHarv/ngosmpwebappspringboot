@@ -15,10 +15,14 @@
                 <input type="hidden" name="type" th:value="${type}">
                 <div class="row post-search">
                     <a class="btn green" sec:authorize="hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')"
-                       th:href="${types.contains(type)} ? @{/posts/new(type=${type})} : @{/posts/new}"
+                       th:href="${canCreateType} ? @{/posts/new(type=${type})} : @{/posts/new}"
                        title="Create post" aria-label="Create post" th:insert="~{fragments/ui :: icon('plus')}"></a>
                     <div class="search"><button aria-label="Search"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#search"></use></svg></button><input type="search" name="q" id="search" th:value="${q}" placeholder="Search posts…" maxlength="120" aria-label="Search posts"></div>
                 </div>
+                <select name="world" aria-label="Filter by world" id="world-filter">
+                    <option value="">All worlds</option>
+                    <option th:each="w : ${worlds}" th:value="${w.id}" th:selected="${world == w.id}" th:text="${w.title}"></option>
+                </select>
                 <label for="sort">Sort by</label>
                 <select id="sort" name="sort">
                     <option th:each="order : ${ {'newest','oldest','title','likes'} }" th:value="${order}" th:selected="${sort == order}" th:text="${order == 'likes' ? 'Most likes' : #strings.capitalize(order)}"></option>
@@ -34,25 +38,25 @@
         <aside th:unless="${drafts}">
             <section class="panel"><h3><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#funnel"></use></svg> Filters</h3>
                 <h4>Sort by</h4>
-                <a th:each="order : ${ {'newest','oldest','title','likes'} }" th:classappend="${sort == order} ? 'active'" th:href="@{/feed(q=${q},type=${type},sort=${order})}">
+                <a th:each="order : ${ {'newest','oldest','title','likes'} }" th:classappend="${sort == order} ? 'active'" th:href="@{/feed(q=${q},type=${type},sort=${order},world=${world})}">
                     <svg th:replace="~{fragments/ui :: icon(${order == 'likes' ? 'thumbs-up' : (order == 'title' ? 'file-text' : (order == 'oldest' ? 'history' : 'clock-3'))})}"></svg>
                     <span th:text="${order == 'likes' ? 'Most likes' : #strings.capitalize(order)}"></span></a>
             </section>
             <section class="panel"><h4>Filter by type</h4>
-                <a th:href="@{/feed(q=${q},sort=${sort})}" th:classappend="${type == ''} ? 'active'"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#list"></use></svg> All Posts</a>
-                <a th:each="kind : ${types}" th:href="@{/feed(q=${q},sort=${sort},type=${kind})}" th:classappend="${type == kind} ? 'active'">
+                <a th:href="@{/feed(q=${q},sort=${sort},world=${world})}" th:classappend="${type == ''} ? 'active'"><svg class="icon" aria-hidden="true"><use href="/images/icons.svg#list"></use></svg> All Posts</a>
+                <a th:each="kind : ${types}" th:href="@{/feed(q=${q},sort=${sort},type=${kind},world=${world})}" th:classappend="${type == kind} ? 'active'">
                     <svg class="icon"><use th:attr="href=${'/images/icons.svg#' + (kind == 'build' ? 'box' : (kind == 'discussion' ? 'messages-square' : 'book-open'))}"></use></svg>
                     <span th:text="${#strings.capitalize(kind)}"></span></a>
             </section>
             <section class="panel" th:unless="${popular.isEmpty()}"><h4>Popular tags</h4><div class="tags">
-                <a th:each="tag : ${popular}" th:href="@{/feed(q=${tag.name})}" th:text="${tag.name + ' · ' + tag.uses}"></a>
+                <a th:each="item : ${popular}" th:href="@{/feed(q=${item.tag.name})}" th:style="${item.tag.style()}" th:text="${item.tag.name + ' · ' + item.uses}"></a>
             </div></section>
         </aside>
     </div>
     <nav class="pager row" aria-label="Pages" th:if="${posts.number > 1 or posts.hasNext}">
-        <a class="btn" th:if="${posts.number > 1}" th:href="${drafts} ? @{/posts/drafts(page=${posts.number - 1})} : @{/feed(page=${posts.number - 1},q=${q},sort=${sort},type=${type})}" title="Previous" aria-label="Previous" th:insert="~{fragments/ui :: icon('arrow-left')}"></a>
+        <a class="btn" th:if="${posts.number > 1}" th:href="${drafts} ? @{/posts/drafts(page=${posts.number - 1})} : @{/feed(page=${posts.number - 1},q=${q},sort=${sort},type=${type},world=${world})}" title="Previous" aria-label="Previous" th:insert="~{fragments/ui :: icon('arrow-left')}"></a>
         <b th:text="${posts.number}"></b>
-        <a class="btn" th:if="${posts.hasNext}" th:href="${drafts} ? @{/posts/drafts(page=${posts.number + 1})} : @{/feed(page=${posts.number + 1},q=${q},sort=${sort},type=${type})}" title="Next" aria-label="Next" th:insert="~{fragments/ui :: icon('arrow-right')}"></a>
+        <a class="btn" th:if="${posts.hasNext}" th:href="${drafts} ? @{/posts/drafts(page=${posts.number + 1})} : @{/feed(page=${posts.number + 1},q=${q},sort=${sort},type=${type},world=${world})}" title="Next" aria-label="Next" th:insert="~{fragments/ui :: icon('arrow-right')}"></a>
     </nav>
 </main>
 </body>

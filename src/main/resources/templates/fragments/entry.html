@@ -31,15 +31,28 @@
 </article>
 
 <div th:fragment="identity(date)" class="post-identity">
-    <a class="post-author" th:href="|/players/${post.ownerId}|">
+    <a th:if="${post.systemAuthor}" class="post-author" href="/timeline">
+        <img src="/images/NoGoOutsideWebsiteIcon.png" width="36" height="36" alt="">
+        <span><b>Server Timeline</b><time th:replace="~{fragments/ui :: timestamp(${date})}"></time></span>
+    </a>
+    <a th:unless="${post.systemAuthor}" class="post-author" th:href="|/players/${post.ownerId}|">
         <span th:replace="~{fragments/player :: avatar(${post.ownerId}, ${post.author}, ${post.avatarId})}"></span>
         <span><b th:text="${post.author}"></b><time th:replace="~{fragments/ui :: timestamp(${date})}"></time></span>
     </a>
     <a class="badge" th:href="@{/feed(type=${post.type})}" th:attr="data-kind=${post.type}" th:text="${post.type}"></a>
 </div>
 
-<div th:fragment="tags" class="tags" th:unless="${post.labels().isEmpty()}">
-    <a th:each="label : ${post.labels()}" th:href="@{/feed(q=${label})}" th:text="|#${label}|"></a>
+<div th:fragment="tags" class="tags" th:unless="${post.labels().isEmpty() and post.worldId == null}">
+    <a class="world-tag" th:if="${post.worldId != null}" th:href="|/posts/${post.worldId}|" th:style="${post.worldStyle()}">
+        <span class="world-label">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/>
+            </svg>
+            World
+        </span>
+        <span th:text="${post.worldTitle}"></span>
+    </a>
+    <a th:each="label : ${post.labels()}" th:href="@{/feed(q=${label.name})}" th:text="|#${label.name}|" th:style="${label.style()}"></a>
 </div>
 
 <a th:fragment="responses(target)" class="comment-link" th:href="${target}" title="Comments"

@@ -94,6 +94,16 @@ curl -i -sS https://portal.example.com/ -o /dev/null -w '%{http_code}\n'
 
 Replace `42` with your verified player ID. Check the displayed name before typing `ADMIN`, then sign out and back in.
 
+### Server Timeline
+
+`/timeline` shows published world posts and their associated posts. Flyway V12 imports 20 historical worlds and 22 play periods as system-owned records. It leaves existing posts unassigned. Imported posts use the first recorded start date as their feed date and do not send Discord notifications. Dates marked “Est.” are estimates; an open end is shown as a dashed marker.
+
+ADMIN receives `WORLD_MANAGE`. Grant this permission only to trusted curators: combined with normal post permissions it allows creating worlds and editing **all published worlds**, including imported ones. Drafts remain private. Use **Server Timeline → Create world**, add one or more play periods, then optionally upload a landscape image in the Media step. The first unblocked image is the banner. Use the star in Manage media to change it.
+
+Players can choose a world in **Post Details** or when editing an existing post. Publish milestones as ordinary posts. Timeline order uses Date Built for builds, Event Date for discussions, and otherwise the UTC publication date. Archiving a world hides its associations without removing the linked posts.
+
+World colors and community tags share 294 swatches, separated by at least 0.05 in OKLab. In **Post Details**, choose a world color or type a new tag name and press Enter to pick a color. Click a new tag to change its color before saving. A saved tag keeps its color wherever it appears. Drafts reserve colors too. Archiving a world frees its swatch; removing the last active use of a tag frees that tag’s swatch. If the palette is full, reuse an existing tag or release an unused color.
+
 ### Optional Discord notifications
 
 Create a webhook in the destination Discord channel under **Edit Channel → Integrations → Webhooks**.
