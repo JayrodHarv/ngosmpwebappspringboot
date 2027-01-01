@@ -15,7 +15,10 @@
             <span th:replace="~{fragments/player :: avatar(${player.id}, ${player.displayName}, ${player.avatarId})}"></span>
             <div>
                 <label for="picture">Profile picture</label>
-                <input id="picture" type="file" name="picture" accept="image/png,image/jpeg" aria-describedby="photo-help">
+                <div class="file-picker" title="Choose picture">
+                    <svg th:replace="~{fragments/ui :: icon('camera')}"></svg>
+                    <input id="picture" type="file" name="picture" accept="image/png,image/jpeg" aria-describedby="photo-help">
+                </div>
                 <p id="photo-help">PNG or JPEG · Up to 5 MB and 16 megapixels · Cropped to a square</p>
                 <label class="remove" th:if="${player.avatarId != null}"><input type="checkbox" name="removePicture" value="true" th:checked="${form != null and form.removePicture}"> Remove picture</label>
             </div>
@@ -35,8 +38,8 @@
             </div>
         </fieldset>
         <div class="split">
-            <a class="btn" th:href="@{/players/{id}(id=${player.id})}">Cancel</a>
-            <button class="btn green">Save changes</button>
+            <a class="btn" th:href="@{/players/{id}(id=${player.id})}" title="Cancel" aria-label="Cancel" th:insert="~{fragments/ui :: icon('x')}"></a>
+            <button class="btn green" title="Save changes" aria-label="Save changes" th:insert="~{fragments/ui :: icon('save')}"></button>
         </div>
     </form>
 </main>

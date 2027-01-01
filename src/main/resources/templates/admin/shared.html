@@ -9,7 +9,7 @@
     <label>Name<input required name="name" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9 _\-]{0,49}" th:value="${item?.name}"></label>
     <label>Description<input name="description" maxlength="255" th:value="${item?.description}"></label>
     <label>Color<input name="color" type="color" th:value="${item?.color ?: '#478d55'}"></label>
-    <button class="btn green" th:text="${item == null ? 'Create role' : 'Save role'}"></button>
+    <button class="btn green" th:title="${item == null ? 'Create role' : 'Save role'}" th:attr="aria-label=${item == null ? 'Create role' : 'Save role'}" th:insert="~{fragments/ui :: icon(${item == null ? 'plus' : 'save'})}"></button>
 </form>
 
 <section th:fragment="permissions(person, endpoint)" class="panel padded" sec:authorize="hasAuthority('PERMISSION_VIEW')">
@@ -30,9 +30,9 @@
                     <option value="GRANT" th:selected="${rule.effect == 'GRANT'}">Grant</option>
                     <option value="DENY" th:selected="${rule.effect == 'DENY'}">Deny</option>
                 </select>
-                <button class="btn">Apply</button>
+                <button class="btn" title="Apply" aria-label="Apply" th:insert="~{fragments/ui :: icon('check')}"></button>
             </th:block>
-            <button th:unless="${person}" name="action" class="btn" th:value="${rule.allowed ? 'remove' : 'add'}" th:text="${rule.allowed ? 'Remove' : 'Add'}"></button>
+            <button th:unless="${person}" name="action" class="btn" th:value="${rule.allowed ? 'remove' : 'add'}" th:title="${rule.allowed ? 'Remove' : 'Add'}" th:attr="aria-label=${rule.allowed ? 'Remove' : 'Add'}" th:insert="~{fragments/ui :: icon(${rule.allowed ? 'x' : 'plus'})}"></button>
         </form>
     </div>
     <script src="/js/admin.js" defer></script>

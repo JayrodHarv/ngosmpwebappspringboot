@@ -1,6 +1,7 @@
 package com.jayrodharv.ngosmpwebappspringboot.profile;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import com.jayrodharv.ngosmpwebappspringboot.media.MediaService;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +19,7 @@ public class ProfileService {
 
     public record Player(int id, String displayName, String minecraftName, String bio, int banner,
                          Long avatarId, LocalDate joined) {}
-    public record RecentPost(long id, String title, LocalDate published) {}
+    public record RecentPost(long id, String title, LocalDateTime published) {}
 
     public Player player(int id) {
         return jdbc.query("""
@@ -35,7 +36,7 @@ public class ProfileService {
         return jdbc.query("""
                 SELECT post_id, title, published_at FROM post WHERE created_by=? AND status='PUBLISHED'
                 ORDER BY published_at DESC, post_id DESC LIMIT 6
-                """, (rs, row) -> new RecentPost(rs.getLong(1), rs.getString(2), rs.getDate(3).toLocalDate()), id);
+                """, (rs, row) -> new RecentPost(rs.getLong(1), rs.getString(2), rs.getObject(3, LocalDateTime.class)), id);
     }
 
     @Transactional

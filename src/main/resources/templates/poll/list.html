@@ -6,7 +6,7 @@
 <main layout:fragment="content" class="wrap poll-list">
     <div class="heading split">
         <div><h1>Server votes</h1><p>Help decide what happens next on No Go Outside.</p></div>
-        <a class="btn green" href="/posts/new?type=vote" sec:authorize="hasAuthority('VOTE_CREATE') and hasAuthority('VOTE_EDIT_OWN') and hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')">Create vote</a>
+        <a class="btn green" href="/posts/new?type=vote" sec:authorize="hasAuthority('VOTE_CREATE') and hasAuthority('VOTE_EDIT_OWN') and hasAuthority('POST_CREATE') and hasAuthority('POST_EDIT_OWN')" title="Create vote" aria-label="Create vote" th:insert="~{fragments/ui :: icon('plus')}"></a>
     </div>
     <nav class="poll-tabs" aria-label="Voting status">
         <a th:each="key : ${ {'active','pending','concluded'} }" th:href="@{/votes(tab=${key})}"
@@ -24,8 +24,8 @@
         <h2><a th:href="${tab == 'drafts' ? '/posts/' + poll.id + '/edit' : '/posts/' + poll.id + '#ballot'}"
                th:text="${poll.title.isBlank() ? 'Untitled vote' : poll.title}"></a></h2>
         <p>By <b th:text="${poll.author}"></b>
-            <span th:if="${tab == 'pending'}"> · Opens <time class="utc" th:text="${poll.start}"></time></span>
-            <span th:if="${tab != 'pending' and poll.end != null}"> · [[${tab == 'concluded' ? 'Closed' : 'Closes'}]] <time class="utc" th:text="${poll.end}"></time></span>
+            <span th:if="${tab == 'pending'}"> · Opens <th:block><time th:replace="~{fragments/ui :: timestamp(${poll.start})}"></time></th:block></span>
+            <span th:if="${tab != 'pending' and poll.end != null}"> · [[${tab == 'concluded' ? 'Closed' : 'Closes'}]] <th:block><time th:replace="~{fragments/ui :: timestamp(${poll.end})}"></time></th:block></span>
         </p>
     </article>
     <nav class="split" aria-label="Vote pages">

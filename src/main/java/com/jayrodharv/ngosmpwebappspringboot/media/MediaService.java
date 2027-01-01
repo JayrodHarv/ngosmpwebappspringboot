@@ -35,15 +35,28 @@ public class MediaService {
 
     /** The caller supplies only IDs from the current authorized page. */
     public Map<Long, List<Attachment>> forPosts(List<Long> ids) {
-        if (ids.isEmpty()) return Map.of();
-        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
-        Map<Long, List<Attachment>> result = new LinkedHashMap<>();
-        jdbc.query("""
+        return attachments(ids, """
                 SELECT pf.post_id, f.file_id, f.name, f.mime_type, f.size_bytes
                 FROM post_file pf JOIN file f USING (file_id)
                 WHERE pf.post_id IN (%s) AND NOT f.blocked
                 ORDER BY pf.post_id, pf.role = 'COVER' DESC, pf.sort_order, pf.file_id
-                """.formatted(placeholders), (RowCallbackHandler) rs -> {
+                """);
+    }
+
+    public Map<Long, List<Attachment>> forComments(List<Long> ids) {
+        return attachments(ids, """
+                SELECT mf.message_id, f.file_id, f.name, f.mime_type, f.size_bytes
+                FROM message_file mf JOIN file f USING (file_id)
+                WHERE mf.message_id IN (%s) AND NOT f.blocked
+                ORDER BY mf.message_id, mf.sort_order
+                """);
+    }
+
+    private Map<Long, List<Attachment>> attachments(List<Long> ids, String sql) {
+        if (ids.isEmpty()) return Map.of();
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+        Map<Long, List<Attachment>> result = new LinkedHashMap<>();
+        jdbc.query(sql.formatted(placeholders), (RowCallbackHandler) rs -> {
             var item = new Attachment(rs.getLong(2), rs.getString(3), rs.getString(4), rs.getLong(5));
             result.computeIfAbsent(rs.getLong(1), key -> new ArrayList<>()).add(item);
         }, ids.toArray());
@@ -62,25 +75,66 @@ public class MediaService {
 
     public List<Attachment> add(long post, int owner, MultipartFile upload) {
         requireOwner(post, owner, false);
+        try (var batch = prepare(List.of(upload))) {
+            var file = batch.files.getFirst();
+            return transactions.execute(status -> attach(post, owner, file.path(), file.info(), file.hash(), file.size()));
+        }
+    }
+
+    private record Staged(Path path, MediaProbe info, String hash, long size) {}
+
+    public static final class Batch implements AutoCloseable {
+        private final List<Staged> files = new ArrayList<>();
+        private final List<Path> paths = new ArrayList<>();
+
+        @Override
+        public void close() {
+            for (Path path : paths) {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException failure) {
+                    log.warn("Unable to clean up staged upload", failure);
+                }
+            }
+        }
+    }
+
+    // Validate the whole batch before taking any database locks.
+    public Batch prepare(List<MultipartFile> uploads) {
+        Batch batch = new Batch();
+        try {
+            for (var upload : uploads) batch.files.add(stage(upload, batch));
+            return batch;
+        } catch (RuntimeException failure) {
+            batch.close();
+            throw failure;
+        }
+    }
+
+    private Staged stage(MultipartFile upload, Batch batch) {
         if (upload.isEmpty()) throw new ResponseStatusException(BAD_REQUEST);
         if (upload.getSize() > 50L * 1024 * 1024) throw new ResponseStatusException(PAYLOAD_TOO_LARGE);
         try {
             Files.createDirectories(root);
             Path staging = Files.createTempFile(root, "incoming-", ".part");
-            try {
-                // Servlet multipart streams may only be transferred once. Probe the staged file.
-                MessageDigest digest = MessageDigest.getInstance("SHA-256");
-                try (var in = new DigestInputStream(upload.getInputStream(), digest)) {
-                    Files.copy(in, staging, StandardCopyOption.REPLACE_EXISTING);
-                }
-                MediaProbe info = MediaProbe.inspect(staging);
-                String hash = HexFormat.of().formatHex(digest.digest());
-                return transactions.execute(status -> attach(post, owner, staging, info, hash, upload.getSize()));
-            } finally {
-                Files.deleteIfExists(staging);
+            batch.paths.add(staging);
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (var in = new DigestInputStream(upload.getInputStream(), digest)) {
+                Files.copy(in, staging, StandardCopyOption.REPLACE_EXISTING);
             }
+            return new Staged(staging, MediaProbe.inspect(staging), HexFormat.of().formatHex(digest.digest()), upload.getSize());
         } catch (IOException | NoSuchAlgorithmException failure) {
             throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "Cannot process upload", failure);
+        }
+    }
+
+    public void attachComment(long message, int owner, Batch batch) {
+        int order = 0;
+        Set<String> hashes = new HashSet<>();
+        for (var file : batch.files) {
+            if (!hashes.add(file.hash())) continue;
+            long id = store(owner, file.path(), file.info(), file.hash(), file.size());
+            jdbc.update("INSERT INTO message_file(message_id,file_id,sort_order) VALUES(?,?,?)", message, id, order++);
         }
     }
 
@@ -202,6 +256,17 @@ public class MediaService {
     public Download preview(long id) {
         return jdbc.query("SELECT path,mime_type FROM file WHERE file_id=?", this::download, id)
                 .stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+    }
+
+    public Download commentFile(long post, long message, long file) {
+        return jdbc.query("""
+                SELECT f.path, f.mime_type FROM file f JOIN message_file mf USING(file_id)
+                JOIN message m USING(message_id) JOIN post_comment pc USING(message_id)
+                JOIN post p USING(post_id)
+                WHERE pc.post_id=? AND mf.message_id=? AND mf.file_id=? AND NOT f.blocked
+                  AND p.status='PUBLISHED' AND m.message_type='COMMENT'
+                """, this::download, post, message, file).stream().findFirst()
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
     }
 
     private Download download(java.sql.ResultSet rs, int row) throws java.sql.SQLException {

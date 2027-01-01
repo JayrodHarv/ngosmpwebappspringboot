@@ -46,4 +46,11 @@ public class MediaController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .contentType(MediaType.parseMediaType(file.mime())).body(file.resource());
     }
+
+    @GetMapping("/media/{postId}/comments/{message}/{fileId}")
+    public ResponseEntity<Resource> comment(@PathVariable long postId, @PathVariable long message, @PathVariable long fileId) {
+        var file = media.commentFile(postId, message, fileId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.parseMediaType(file.mime())).body(file.resource());
+    }
 }

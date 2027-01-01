@@ -9,7 +9,7 @@
 <main layout:fragment="content" class="wrap staff">
     <nav th:replace="~{admin/shared :: nav('dashboard')}"></nav>
     <h1>Server overview</h1>
-    <a class="btn" th:if="${manageUploads}" href="/admin/uploads">Manage uploads</a>
+    <a class="btn" th:if="${manageUploads}" href="/admin/uploads" title="Manage uploads" aria-label="Manage uploads" th:insert="~{fragments/ui :: icon('images')}"></a>
     <div class="metrics">
         <div class="panel"><span>Players</span><strong th:text="${stats.players}"></strong></div>
         <div class="panel"><span>Published posts</span><strong th:text="${stats.published}"></strong></div>
@@ -33,7 +33,7 @@
         <p th:if="${activity.isEmpty()}">No recent changes.</p>
         <div th:each="entry : ${activity}" class="staff-row">
             <div><b th:text="${entry.event}"></b><p th:text="|${entry.table_name} #${entry.record_id} · ${entry.display_name}|"></p></div>
-            <small th:text="${entry.changed_at}"></small>
+            <small><time th:replace="~{fragments/ui :: timestamp(${entry.changed_at.toLocalDateTime()})}"></time></small>
         </div>
     </section>
 </main>

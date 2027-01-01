@@ -17,9 +17,7 @@
             <i class="bi bi-bar-chart-steps"></i> 
             Server Votes
         </h1>
-        <a th:href="@{/votes/new}" class="btn btn-primary">
-            <i class="bi bi-plus-circle"></i> Create New Vote
-        </a>
+        <a th:href="@{/votes/new}" class="btn btn-primary" title="Create New Vote" aria-label="Create New Vote" th:insert="~{fragments/ui :: icon('plus')}"></a>
     </div>
 
     <!-- Tabs -->

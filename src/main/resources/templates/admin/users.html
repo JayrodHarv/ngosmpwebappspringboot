@@ -12,7 +12,7 @@
     <section class="panel padded">
         <form method="get" action="/admin/users" class="row">
             <input type="search" name="q" aria-label="Display name" maxlength="50" th:value="${q}" placeholder="Find a player by display name">
-            <button class="btn green">Search</button>
+            <button class="btn green" title="Search" aria-label="Search" th:insert="~{fragments/ui :: icon('search')}"></button>
         </form>
         <p th:if="${players.isEmpty()}">No matching players.</p>
         <a class="staff-row" th:each="player : ${players}" th:href="|/admin/users/${player.id}|">

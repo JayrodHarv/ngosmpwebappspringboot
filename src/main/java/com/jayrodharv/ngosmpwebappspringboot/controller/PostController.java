@@ -36,7 +36,7 @@ public class PostController {
                          @AuthenticationPrincipal CustomUserDetails user, Model model) {
         PostView post = posts.published(id);
         model.addAttribute("post", post);
-        model.addAttribute("comments", comments.page(post, commentPage));
+        model.addAttribute("comments", comments.page(post, commentPage, user == null ? null : user.getUserId()));
         model.addAttribute("canManage", posts.canUpdate(user, post));
         model.addAttribute("canRemove", posts.canRemove(user, post));
         var files = media.forPosts(List.of(id)).getOrDefault(id, List.of());

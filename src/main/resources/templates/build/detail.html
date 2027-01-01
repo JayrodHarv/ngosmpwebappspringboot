@@ -12,9 +12,7 @@
 <main layout:fragment="content">
 
     <!-- ── Back link ───────────────────────────────────────────────────── -->
-    <a th:href="@{/builds}" class="btn btn-sm btn-outline-secondary mb-3">
-        All Builds
-    </a>
+    <a th:href="@{/builds}" class="btn btn-sm btn-outline-secondary mb-3" title="All Builds" aria-label="All Builds" th:insert="~{fragments/ui :: icon('arrow-left')}"></a>
 
     <div class="row g-4">
 
@@ -48,13 +46,13 @@
 
                 <!-- Controls — only show if there are extra images -->
                 <th:block th:if="${build.images != null and build.images.size() > 1}">
-                    <button class="carousel-control-prev" type="button"
+                    <button class="carousel-control-prev" type="button" aria-label="Previous image" title="Previous image"
                             data-bs-target="#buildCarousel" data-bs-slide="prev">
-                        <span class="carousel-control-prev-icon"></span>
+                        <svg th:replace="~{fragments/ui :: icon('chevron-left')}"></svg>
                     </button>
-                    <button class="carousel-control-next" type="button"
+                    <button class="carousel-control-next" type="button" aria-label="Next image" title="Next image"
                             data-bs-target="#buildCarousel" data-bs-slide="next">
-                        <span class="carousel-control-next-icon"></span>
+                        <svg th:replace="~{fragments/ui :: icon('chevron-right')}"></svg>
                     </button>
                 </th:block>
             </div>
@@ -77,9 +75,11 @@
                           enctype="multipart/form-data"
                           class="row g-2 align-items-end">
                         <div class="col-12 col-sm-6">
-                            <label class="form-label small mb-1">Image file</label>
-                            <input type="file" name="image" accept="image/*"
-                                   class="form-control form-control-sm" required/>
+                            <label class="form-label small mb-1" for="build-image">Image file</label>
+                            <div class="file-picker" title="Choose image">
+                                <svg th:replace="~{fragments/ui :: icon('image')}"></svg>
+                                <input id="build-image" type="file" name="image" accept="image/*" required/>
+                            </div>
                         </div>
                         <div class="col-auto">
                             <div class="form-check mt-1">
@@ -91,9 +91,7 @@
                             </div>
                         </div>
                         <div class="col-auto">
-                            <button type="submit" class="btn btn-sm btn-primary">
-                                Upload
-                            </button>
+                            <button type="submit" class="btn btn-sm btn-primary" title="Upload" aria-label="Upload" th:insert="~{fragments/ui :: icon('upload')}"></button>
                         </div>
                     </form>
                 </div>
@@ -117,11 +115,7 @@
                           class="position-absolute top-0 end-0 m-1">
                         <button type="submit"
                                 class="btn btn-danger btn-sm p-0 lh-1"
-                                style="width:20px;height:20px;font-size:0.7rem;"
-                                title="Remove image"
-                                onclick="return confirm('Remove this image?')">
-                            <i class="bi bi-x"></i>
-                        </button>
+                                onclick="return confirm('Remove this image?')" title="Remove image" aria-label="Remove image" th:insert="~{fragments/ui :: icon('trash-2')}"></button>
                     </form>
                 </div>
             </div>
@@ -162,7 +156,7 @@
                 <li class="list-group-item px-0" th:if="${build.createdAt != null}">
                     <i class="bi bi-clock me-2 text-muted"></i>
                     <strong>Logged:</strong>
-                    <span th:text="${#temporals.format(build.createdAt, 'dd MMM yyyy HH:mm')}">—</span>
+                    <time th:replace="~{fragments/ui :: timestamp(${build.createdAt})}"></time>
                 </li>
             </ul>
 
@@ -171,15 +165,11 @@
             <!-- Action buttons -->
             <div class="d-flex gap-2 mt-4">
                 <a th:href="@{/builds/{id}/edit(id=${build.buildId})}"
-                   class="btn btn-outline-primary">
-                    <i class="bi bi-pencil me-1"></i>Edit
-                </a>
+                   class="btn btn-outline-primary" title="Edit" aria-label="Edit" th:insert="~{fragments/ui :: icon('pencil')}"></a>
                 <form th:action="@{/builds/{id}/delete(id=${build.buildId})}"
                       method="post"
                       onsubmit="return confirm('Delete this build permanently?')">
-                    <button type="submit" class="btn btn-outline-danger">
-                        <i class="bi bi-trash me-1"></i>Delete
-                    </button>
+                    <button type="submit" class="btn btn-outline-danger" title="Delete" aria-label="Delete" th:insert="~{fragments/ui :: icon('trash-2')}"></button>
                 </form>
             </div>
 

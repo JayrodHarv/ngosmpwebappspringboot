@@ -2,8 +2,8 @@
     <div class="split"><h2 th:text="${ballot.results ? 'Vote results' : (active ? 'Cast your vote' : 'Upcoming vote')}"></h2>
         <span class="badge" th:text="${window.phase}"></span></div>
     <p>Round [[${window.round}]] · [[${ballot.voters}]] [[${ballot.voters == 1 ? 'voter' : 'voters'}]]
-        <span th:if="${window.phase == 'pending'}"> · Opens <time class="utc" th:text="${window.start}"></time></span>
-        <span th:if="${window.end != null}"> · [[${window.phase == 'concluded' ? 'Closed' : 'Closes'}]] <time class="utc" th:text="${window.end}"></time></span>
+        <span th:if="${window.phase == 'pending'}"> · Opens <th:block><time th:replace="~{fragments/ui :: timestamp(${window.start})}"></time></th:block></span>
+        <span th:if="${window.end != null}"> · [[${window.phase == 'concluded' ? 'Closed' : 'Closes'}]] <th:block><time th:replace="~{fragments/ui :: timestamp(${window.end})}"></time></th:block></span>
     </p>
     <p th:if="${active and !ballot.voted}">Results appear after you vote or when voting closes.</p>
     <p th:if="${ballot.results and window.limit > 1}">Percentages show the share of voters who chose each option.</p>
@@ -28,19 +28,19 @@
             </div>
         </div>
         <p class="danger" role="alert" id="ballot-error" hidden></p>
-        <button class="btn green" th:if="${canCast}" th:text="${ballot.voted ? 'Update vote' : 'Cast vote'}"></button>
+        <button class="btn green" th:if="${canCast}" th:title="${ballot.voted ? 'Update vote' : 'Cast vote'}" th:attr="aria-label=${ballot.voted ? 'Update vote' : 'Cast vote'}" th:insert="~{fragments/ui :: icon('circle-check')}"></button>
     </form>
     <form th:if="${canCast and ballot.voted}" method="post" th:action="|/votes/${post.id}/retract|">
-        <input type="hidden" name="round" th:value="${window.round}"><button class="btn">Withdraw vote</button>
+        <input type="hidden" name="round" th:value="${window.round}"><button class="btn" title="Withdraw vote" aria-label="Withdraw vote" th:insert="~{fragments/ui :: icon('x')}"></button>
     </form>
     <details th:if="${managePoll and window.phase != 'pending'}">
-        <summary th:text="${active ? 'Close voting early' : 'Restart vote'}"></summary>
+        <summary th:title="${active ? 'Close voting early' : 'Restart vote'}" th:attr="aria-label=${active ? 'Close voting early' : 'Restart vote'}" th:insert="~{fragments/ui :: icon(${active ? 'ban' : 'history'})}"></summary>
         <form method="post" th:action="${'/votes/' + post.id + (active ? '/close' : '/restart')}">
             <input type="hidden" name="round" th:value="${window.round}">
             <p th:if="${active}">Stop accepting votes and publish the results now?</p>
             <label th:unless="${active}"><input type="checkbox" name="confirm" value="true" required>
                 Clear every previous ballot and start a new round immediately, with no end date. This cannot be undone.</label>
-            <button class="btn danger" th:text="${active ? 'Confirm close' : 'Clear results and restart'}"></button>
+            <button class="btn danger" th:title="${active ? 'Confirm close' : 'Clear results and restart'}" th:attr="aria-label=${active ? 'Confirm close' : 'Clear results and restart'}" th:insert="~{fragments/ui :: icon(${active ? 'check' : 'history'})}"></button>
         </form>
     </details>
 </section>

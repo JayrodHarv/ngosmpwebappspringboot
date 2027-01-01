@@ -59,12 +59,11 @@ function setupEditor(editor) {
                 badge.textContent = 'Cover';
                 tile.append(badge);
             }
-            function action(command, label, text) {
+            function action(command, label, icon) {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'btn';
-                button.textContent = text;
-                button.title = label;
+                setButtonIcon(button, icon, label);
                 button.setAttribute('aria-label', `${label}: ${file.name}`);
                 button.onclick = async () => {
                     if (busy || (command === 'remove' && !confirm(`Remove ${file.name} from this post?`))) return;
@@ -78,10 +77,10 @@ function setupEditor(editor) {
                 };
                 controls.append(button);
             }
-            if (index) action('left', 'Move left', 'Earlier');
-            if (index < files.length - 1) action('right', 'Move right', 'Later');
-            if (index) action('cover', 'Set cover', 'Cover');
-            action('remove', 'Remove', 'Remove');
+            if (index) action('left', 'Move left', 'arrow-left');
+            if (index < files.length - 1) action('right', 'Move right', 'arrow-right');
+            if (index) action('cover', 'Set cover', 'star');
+            action('remove', 'Remove', 'trash-2');
             queue.append(tile);
         });
     }

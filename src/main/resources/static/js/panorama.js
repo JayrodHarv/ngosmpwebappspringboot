@@ -23,7 +23,7 @@ function playScene() {
     film.play().catch(error => {
         if (error.name === 'NotAllowedError') {
             paused = true;
-            togglePlayback.textContent = 'Play';
+            setButtonIcon(togglePlayback, 'play', 'Play');
         }
     });
 }
@@ -37,13 +37,13 @@ function setPaused(value) {
     paused = value;
     if (paused) film.pause();
     else playScene();
-    togglePlayback.textContent = paused ? 'Play' : 'Pause';
+    setButtonIcon(togglePlayback, paused ? 'play' : 'pause', paused ? 'Play' : 'Pause');
 }
 
 film.addEventListener('ended', nextScene);
 film.addEventListener('playing', () => {
     failures = 0;
-    togglePlayback.textContent = 'Pause';
+    setButtonIcon(togglePlayback, 'pause', 'Pause');
 });
 film.addEventListener('error', () => {
     if (++failures < scenes.length) nextScene();
