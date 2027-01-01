@@ -12,7 +12,15 @@
             <img th:if="${post.type == 'world'}" class="world-banner" alt=""
                  th:src="${banner == null} ? '/images/world/panorama.webp' : |/media/${post.id}/${banner.id}|">
             <h1 th:text="${post.title}"></h1>
-            <p th:if="${post.eventDate != null}">Event date · [[${#temporals.format(post.eventDate,'MMM d, yyyy')}]]</p>
+            <p th:if="${post.eventDate != null}">Event · [[${#temporals.format(post.eventDate,'MMM d, yyyy · HH:mm')}]] UTC</p>
+            <details th:if="${post.type == 'vote' and form != null}">
+                <summary>Edit event time</summary>
+                <form method="post" th:action="|/posts/${post.id}/vote-event|" th:object="${form}">
+                    <input type="hidden" name="revision" th:value="${post.revision}">
+                    <div th:replace="~{fragments/post-fields :: event}"></div>
+                    <button class="btn green">Save event time</button>
+                </form>
+            </details>
             <div class="build-meta" th:if="${post.dateBuilt != null or post.x != null or post.y != null or post.z != null}">
                 <span th:if="${post.dateBuilt}"><svg th:replace="~{fragments/ui :: icon('calendar-days')}"></svg>
                     Built [[${#temporals.format(post.dateBuilt, 'MMM d, yyyy')}]]</span>

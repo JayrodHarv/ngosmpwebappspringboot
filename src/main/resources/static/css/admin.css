@@ -6,6 +6,12 @@
 .staff-nav .current { background:var(--tint) }
 .staff h1 { font-size:clamp(26px,4vw,36px); margin-bottom:20px }
 .staff h2 { font-size:20px }
+.staff .tag-editor { margin:0 }
+.tag-editor + .tag-editor { border-top:1px solid var(--line) }
+.tag-editor summary { cursor:pointer }
+.tag-editor summary small { margin-left:auto }
+.tag-editor form { margin:0 0 18px }
+.tag-editor .tag-color { background:var(--pill); color:var(--pill-ink) }
 .staff .row > input[type=search] { flex:1; min-width:0 }
 .staff .row > input[type=search] + .btn { flex:none; white-space:nowrap; align-self:stretch }
 .staff section,.staff details { margin-top:18px }

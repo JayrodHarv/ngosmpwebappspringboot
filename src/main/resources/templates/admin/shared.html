@@ -3,6 +3,7 @@
     <a href="/admin" th:classappend="${section == 'dashboard'} ? 'current'">Overview</a>
     <a href="/admin/users" sec:authorize="hasAuthority('USER_LIST_VIEW')" th:classappend="${section.startsWith('user')} ? 'current'">Players</a>
     <a href="/admin/roles" sec:authorize="hasAuthority('ROLE_VIEW')" th:classappend="${section.startsWith('role')} ? 'current'">Roles</a>
+    <a href="/admin/tags" sec:authorize="hasAuthority('TAG_EDIT_ALL')" th:classappend="${section == 'tags'} ? 'current'">Tags</a>
 </nav>
 
 <form th:fragment="roleForm(item)" class="role-form" method="post" th:action="${item == null ? '/admin/roles' : '/admin/roles/' + item.id}">

@@ -37,7 +37,7 @@
                 <div><h3 th:text="${w.title}"></h3><div th:replace="~{fragments/world :: periods(${w.periods})}"></div></div>
                 <span class="world-count">[[${w.entries.size()}]] posts</span>
             </summary>
-            <a class="world-link" th:href="|/posts/${w.id}|">View world →</a>
+            <a class="world-link" th:if="${w.id != 0}" th:href="|/posts/${w.id}|">View world →</a>
             <div th:replace="~{fragments/world :: entries(${w.entries})}"></div>
         </details>
     </div>

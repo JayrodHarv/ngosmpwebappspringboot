@@ -38,6 +38,11 @@ public class PostController {
     void bindPost(org.springframework.web.bind.WebDataBinder binder) {
         binder.setDeclarativeBinding(true);
         binder.setAutoGrowCollectionLimit(100);
+        binder.addValidators(org.springframework.validation.Validator.forType(PostForm.class, (form, errors) -> {
+            var date = form.eventDate();
+            if (date != null && (date.getYear()<1000 || date.getYear()>9999 || date.getSecond()!=0 || date.getNano()!=0))
+                errors.rejectValue("eventDate","invalid","Use a four-digit year and a time in hours and minutes.");
+        }));
     }
 
     @GetMapping("/{id:[0-9]+}")
@@ -62,6 +67,7 @@ public class PostController {
             }
             var ballot = polls.ballot(id, user == null ? null : user.getUserId());
             model.addAttribute("ballot", ballot);
+            if (posts.canEditVoteEvent(user,post)) model.addAttribute("form",post.form(null));
             model.addAttribute("managePoll", user != null && (user.hasPermission(Permission.VOTE_EDIT_ALL)
                     || (user.getUserId() == post.ownerId() && user.hasPermission(Permission.VOTE_EDIT_OWN))));
             var used = ballot.options().stream().flatMap(option -> option.images().stream()).toList();
@@ -69,6 +75,19 @@ public class PostController {
         }
         model.addAttribute("attachments", files);
         return "post/detail";
+    }
+
+    @PostMapping("/{id}/vote-event")
+    public String voteEvent(@AuthenticationPrincipal CustomUserDetails user, @PathVariable long id,
+                            @RequestParam long revision, @Valid @ModelAttribute("form") PostForm form,
+                            BindingResult errors, RedirectAttributes flash) {
+        if (errors.hasErrors()) {
+            flash.addFlashAttribute("error","Check the event date and time.");
+        } else {
+            posts.updateVoteEvent(user,id,revision,form.eventDate());
+            flash.addFlashAttribute("success","Event time saved.");
+        }
+        return "redirect:/posts/"+id;
     }
 
     @GetMapping("/{id}/update")
@@ -115,6 +134,7 @@ public class PostController {
     }
 
     private void validatePublished(PostForm form, BindingResult errors) {
+        if (form == null) return; // Constructor binding already reported invalid fields.
         if (form.title().isBlank()) errors.rejectValue("title", "required", "Add a title before publishing.");
         if (form.body().isBlank()) errors.rejectValue("body", "required", "Add a story before publishing.");
     }

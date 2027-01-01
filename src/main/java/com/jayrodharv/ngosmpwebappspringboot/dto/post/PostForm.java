@@ -1,6 +1,8 @@
 package com.jayrodharv.ngosmpwebappspringboot.dto.post;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import org.springframework.format.annotation.DateTimeFormat;
 import java.util.Arrays;
 import java.util.List;
 import jakarta.validation.constraints.Pattern;
@@ -10,7 +12,7 @@ public record PostForm(@Size(max = 255) String title, @Size(max = 50000) String 
                        @Pattern(regexp = "[^,]{0,50}(,[^,]{0,50}){0,9}",
                                 message = "Use up to 10 tags, each at most 50 characters.") String tags,
                        Integer x, Integer y, Integer z, LocalDate dateBuilt,
-                       Long worldId, LocalDate eventDate,
+                       Long worldId, @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime eventDate,
                        @Pattern(regexp = "#[0-9a-fA-F]{6}") String color, @Size(max=100) List<Period> periods,
                        @Pattern(regexp = "(?:#[0-9a-fA-F]{6})?(?:,(?:#[0-9a-fA-F]{6})?){0,9}") String tagColors) {
     public record Period(LocalDate start, LocalDate end, Boolean estimatedStart, Boolean estimatedEnd) {

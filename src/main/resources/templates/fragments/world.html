@@ -7,7 +7,7 @@
 </div>
 <div th:fragment="entries(items)" class="history-entries">
     <a th:each="item : ${items}" th:href="|/posts/${item.id}|" th:attr="data-kind=${item.type},data-date=${item.date}">
-        <time th:text="${#temporals.format(item.date,'MMM d, yyyy')}"></time>
+        <time th:datetime="${item.date}">[[${#temporals.format(item.date,'MMM d, yyyy')}]] <small th:if="${item.timed}">[[${#temporals.format(item.date,'HH:mm')}]] UTC</small></time>
         <img th:if="${item.image != null}" th:src="|/media/${item.id}/${item.image}|" loading="lazy" alt="">
         <span><b th:text="${item.title}"></b><small th:text="${item.author}"></small></span>
         <span class="badge" th:text="${item.type}"></span>
