@@ -45,6 +45,186 @@ class PortalTests {
     }
 
     @Test
+    void worldAndTagColorsUseOnePaletteAndSurviveEditing() throws Exception {
+        var admin = staff("ADMIN");
+        String edit = mvc.perform(post("/posts").with(csrf()).session(admin).param("type","world")
+                .param("title","Color Test")).andReturn().getResponse().getRedirectedUrl();
+        String url = edit.replace("/edit","");
+        mvc.perform(get(edit).session(admin)).andExpect(content().string(containsString("id=\"choose-world-color\"")))
+                .andExpect(content().string(containsString("id=\"palette\"")));
+        mvc.perform(post(url+"/publish").with(csrf()).session(admin).param("revision","0")
+                .param("title","Color Test").param("body","World").param("periods[0].start","2026-01-01")
+                .param("color","#aadcfa").param("tags","Harvest,Sky").param("tagColors","#fab400,#004600"))
+                .andExpect(redirectedUrl(url));
+        mvc.perform(get(url)).andExpect(content().string(stringContainsInOrder("--pill:#fab400;--pill-ink:#000",
+                "#Harvest","--pill:#004600;--pill-ink:#fff","#Sky")));
+        mvc.perform(get("/timeline")).andExpect(content().string(containsString("data-color=\"#aadcfa\"")));
+        String available = (String) mvc.perform(get(url+"/update").session(admin))
+                .andExpect(content().string(containsString("data-original=\"#aadcfa\"")))
+                .andReturn().getModelAndView().getModel().get("freeColors");
+        org.hamcrest.MatcherAssert.assertThat(available,not(anyOf(containsString("#aadcfa"),containsString("#fab400"),
+                containsString("#004600"),containsString("#a6bddc"))));
+        mvc.perform(post(url+"/update").with(csrf()).session(admin).param("revision","1")
+                .param("title","Color Test").param("body","Edited").param("periods[0].start","2026-01-01")
+                .param("color","#aadcfa").param("tags","Harvest").param("tagColors","#0082fa"))
+                .andExpect(redirectedUrl(url));
+        mvc.perform(get(url)).andExpect(content().string(containsString("--pill:#fab400")));
+        mvc.perform(get(url+"/update").session(admin)).andExpect(model().attribute("freeColors",containsString("#004600")));
+    }
+
+    @Test
+    void worldMustChooseAColorBeforePublishing() throws Exception {
+        var admin = staff("ADMIN");
+        String edit = mvc.perform(post("/posts").with(csrf()).session(admin).param("type","world"))
+                .andReturn().getResponse().getRedirectedUrl();
+        mvc.perform(post(edit.replace("/edit","/publish")).with(csrf()).session(admin).param("revision","0")
+                .param("title","New World").param("body","Our island").param("periods[0].start","2026-01-01"))
+                .andExpect(status().isOk()).andExpect(model().attributeHasFieldErrors("form","color"))
+                .andExpect(content().string(containsString("Choose a timeline color")));
+    }
+
+    @Test
+    void unavailableWorldColorReturnsToTheEditor() throws Exception {
+        var admin = staff("ADMIN");
+        String edit = mvc.perform(post("/posts").with(csrf()).session(admin).param("type","world"))
+                .andReturn().getResponse().getRedirectedUrl();
+        mvc.perform(post(edit).with(csrf()).session(admin).param("revision","0").param("title","New World")
+                .param("color","#A6BDDC")).andExpect(status().isOk()).andExpect(model().attributeHasFieldErrors("form","color"))
+                .andExpect(content().string(containsString("That color is unavailable")));
+    }
+
+    @Test
+    void tagCannotClaimACloseOffPaletteColor() throws Exception {
+        var user = member();
+        long id = draft(user,"Journal");
+        mvc.perform(post("/posts/"+id+"/edit").session(user).with(csrf()).param("revision","0")
+                .param("title","Journal").param("tags","Near match").param("tagColors","#a6bddd"))
+                .andExpect(status().isOk()).andExpect(model().attributeHasFieldErrors("form","tags"));
+    }
+
+    @Test
+    void twoNewTagsCannotClaimTheSameSwatch() throws Exception {
+        var user = member();
+        long id = draft(user,"Journal");
+        mvc.perform(post("/posts/"+id+"/edit").session(user).with(csrf()).param("revision","0")
+                .param("title","Journal").param("tags","One,Two").param("tagColors","#004600,#004600"))
+                .andExpect(status().isOk()).andExpect(model().attributeHasFieldErrors("form","tags"));
+    }
+
+    @Test
+    void tagPickerSharesPublishedTagsButKeepsDraftTagsPrivate() throws Exception {
+        var author = member();
+        var reader = member();
+        String world = jdbc.queryForObject("SELECT post_id FROM post WHERE slug='ngo-history-grontburg'",String.class);
+        String url = "/posts/" + draft(author,"Harbor");
+        mvc.perform(post(url+"/publish").session(author).with(csrf()).param("revision","0")
+                .param("title","Harbor").param("body","New docks").param("worldId",world)
+                .param("tags","Ocean,Harbor: East,Ocean")).andExpect(redirectedUrl(url));
+        for (String page : List.of(url, "/feed", "/")) {
+            mvc.perform(get(page)).andExpect(content().string(stringContainsInOrder(
+                    "class=\"world-tag\"", "--pill:#a6bddc;--pill-ink:#000", "class=\"world-label\"", "World",
+                    "Grontburg","--pill:#","#Ocean","--pill:#","#Harbor: East")));
+        }
+        mvc.perform(get(url+"/update").session(author))
+                .andExpect(content().string(containsString("value=\"Ocean,Harbor: East\"")))
+                .andExpect(content().string(containsString("id=\"tag-options\"")));
+        String edit = "/posts/" + draft(reader,"Test") + "/edit";
+        mvc.perform(post(edit).session(reader).with(csrf()).param("revision","0")
+                .param("title","Test").param("tags","Private label")).andExpect(redirectedUrl(edit));
+        mvc.perform(get(edit).session(reader)).andExpect(content().string(stringContainsInOrder(
+                "id=\"tag-options\"","Harbor: East","Ocean","Private label")));
+        mvc.perform(get(url+"/update").session(author)).andExpect(content().string(not(containsString("Private label"))));
+        mvc.perform(post(url+"/update").session(author).with(csrf()).param("revision","1")
+                .param("title","Harbor").param("body","New docks").param("tags","ocean,Market"))
+                .andExpect(redirectedUrl(url));
+        mvc.perform(get("/feed")).andExpect(content().string(containsString("#Ocean")))
+                .andExpect(content().string(containsString("#Market")))
+                .andExpect(content().string(not(containsString("#Harbor: East"))));
+    }
+
+    @Test
+    void worldDraftRequiresPermissionAndKeepsMultiplePeriods() throws Exception {
+        var player = member();
+        var admin = staff("ADMIN");
+        mvc.perform(post("/posts").with(csrf()).session(player).param("type","world")).andExpect(status().isBadRequest());
+        String edit = mvc.perform(post("/posts").with(csrf()).session(admin).param("type","world")
+                .param("title","Return Island")).andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+        String url = edit.replace("/edit","");
+        mvc.perform(get(edit).session(admin)).andExpect(status().isOk()).andExpect(content().string(containsString("periods[0].start")));
+        mvc.perform(get("/timeline")).andExpect(status().isOk()).andExpect(content().string(not(containsString("Return Island"))));
+        mvc.perform(post(url+"/publish").with(csrf()).session(admin).param("revision","0")
+                .param("title","Return Island").param("body","Island server")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Check the play periods")));
+        mvc.perform(post(url+"/publish").with(csrf()).session(admin).param("revision","0")
+                .param("title","Return Island").param("body","Island server").param("color","#aadcfa")
+                .param("periods[0].start","2020-01-01").param("periods[0].end","2020-03-10")
+                .param("periods[0].estimatedEnd","true").param("periods[1].start","2024-05-01").param("periods[1].end",""))
+                .andExpect(redirectedUrl(url));
+        mvc.perform(get(url)).andExpect(status().isOk()).andExpect(content().string(containsString("May 1, 2024")));
+        mvc.perform(get(url+"/update").session(admin)).andExpect(content().string(containsString("periods[1].start")));
+        mvc.perform(get("/timeline").session(admin)).andExpect(content().string(containsString("Return Island")));
+        mvc.perform(get("/feed?type=world")).andExpect(content().string(containsString("Return Island")));
+    }
+
+    @Test
+    void historicalWorldAcceptsBannerAndPreviouslyUnassignedPosts() throws Exception {
+        var admin = staff("ADMIN");
+        var player = member();
+        String world = jdbc.queryForObject("SELECT post_id FROM post WHERE slug='ngo-history-memorial'",String.class);
+        String url = "/posts/"+world;
+        mvc.perform(get(url+"/update").session(admin)).andExpect(content().string(containsString("periods[2].start")));
+        mvc.perform(get(url+"/update").session(player)).andExpect(status().isForbidden());
+        mvc.perform(post(url+"/update").session(admin).with(csrf()).param("revision","0")
+                .param("title","No Go Outside Memorial World").param("body","Updated world description")
+                .param("periods[0].start","2024-06-19").param("periods[0].end","2024-12-01")
+                .param("periods[1].start","2025-01-01")).andExpect(redirectedUrl(url));
+        mvc.perform(get(url)).andExpect(content().string(containsString("Updated world description")));
+        var image = new org.springframework.mock.web.MockMultipartFile("file","banner.webp","image/webp",
+                getClass().getResourceAsStream("/static/images/world/6.webp"));
+        mvc.perform(multipart(url+"/media").file(image).session(player).with(csrf())).andExpect(status().is4xxClientError());
+        mvc.perform(multipart(url+"/media").file(image).session(admin).with(csrf())).andExpect(status().isOk());
+        mvc.perform(get(url)).andExpect(content().string(containsString("/media/"+world+"/")));
+        for (String type : List.of("build","discussion")) {
+            String edit = mvc.perform(post("/posts").session(player).with(csrf()).param("type",type))
+                    .andReturn().getResponse().getRedirectedUrl();
+            String postUrl = edit.replace("/edit","");
+            mvc.perform(post(postUrl+"/publish").session(player).with(csrf()).param("revision","0")
+                    .param("title","Sample "+type).param("body","Existing text")).andExpect(redirectedUrl(postUrl));
+            mvc.perform(post(postUrl+"/update").session(player).with(csrf()).param("revision","1")
+                    .param("title","Sample "+type).param("body","Existing text").param("worldId",world)
+                    .param(type.equals("build")?"dateBuilt":"eventDate",type.equals("build")?"2025-03-03":"2024-07-01"))
+                    .andExpect(redirectedUrl(postUrl));
+            mvc.perform(get(postUrl)).andExpect(content().string(containsString("No Go Outside Memorial World")));
+        }
+        mvc.perform(get(url)).andExpect(content().string(stringContainsInOrder("Sample discussion","Sample build")));
+        mvc.perform(get("/timeline")).andExpect(content().string(stringContainsInOrder("Sample discussion","Sample build")));
+        mvc.perform(get("/feed?world="+world+"&type=build")).andExpect(content().string(containsString("Sample build")))
+                .andExpect(content().string(not(containsString("Sample discussion"))));
+        mvc.perform(post(url+"/delete").session(admin).with(csrf()).param("revision","1")).andExpect(redirectedUrl("/feed"));
+        mvc.perform(get("/timeline")).andExpect(content().string(not(containsString("Sample build"))));
+        mvc.perform(get("/feed?type=build")).andExpect(content().string(containsString("Sample build")))
+                .andExpect(content().string(not(containsString("No Go Outside Memorial World"))));
+    }
+
+    @Test
+    void onlyPublishedWorldsCanBeAssigned() throws Exception {
+        var player = member();
+        var admin = staff("ADMIN");
+        String worldDraft = mvc.perform(post("/posts").with(csrf()).session(admin)
+                .param("type","world").param("title","Private world")).andReturn().getResponse().getRedirectedUrl();
+        String id = worldDraft.split("/")[2];
+        mvc.perform(get("/posts/new").session(player)).andExpect(content().string(not(containsString("Private world"))));
+        String world = jdbc.queryForObject("SELECT post_id FROM post WHERE slug='ngo-history-grontburg'",String.class);
+        mvc.perform(get("/posts/new?worldId="+world).session(player))
+                .andExpect(content().string(containsString("name=\"worldId\" value=\""+world+"\"")));
+        String edit = mvc.perform(post("/posts").with(csrf()).session(player).param("type","discussion")
+                .param("worldId",world).param("title","test")).andReturn().getResponse().getRedirectedUrl();
+        mvc.perform(get(edit).session(player)).andExpect(content().string(containsString("selected=\"selected\">Grontburg")));
+        mvc.perform(post(edit).with(csrf()).session(player).param("revision","0").param("worldId",id))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void freshInstallSupportsRegistrationAndLogin() throws Exception {
         mvc.perform(get("/auth/register")).andExpect(status().isOk()).andExpect(content().string(containsString(">Sign up</button>")));
         mvc.perform(get("/auth/login")).andExpect(status().isOk()).andExpect(content().string(containsString(">Sign in</button>")));

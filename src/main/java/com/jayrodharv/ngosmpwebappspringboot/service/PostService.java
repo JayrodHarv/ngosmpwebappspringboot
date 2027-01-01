@@ -5,6 +5,7 @@ import java.util.List;
 import com.jayrodharv.ngosmpwebappspringboot.config.CustomUserDetails;
 import com.jayrodharv.ngosmpwebappspringboot.dao.PostDAO;
 import com.jayrodharv.ngosmpwebappspringboot.dto.post.PostForm;
+import com.jayrodharv.ngosmpwebappspringboot.dto.post.PostTag;
 import com.jayrodharv.ngosmpwebappspringboot.dto.post.PostView;
 import com.jayrodharv.ngosmpwebappspringboot.model.Permission;
 import com.jayrodharv.ngosmpwebappspringboot.poll.PollDraft;
@@ -26,10 +27,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 @Slf4j
 public class PostService {
-    public static final List<String> TYPES = List.of("build", "history", "discussion", "lore", "guide", "vote", "news", "announcement");
+    public static final List<String> TYPES = List.of("build", "history", "discussion", "lore", "guide", "vote", "news", "announcement","world");
 
     public List<String> writableTypes(CustomUserDetails user) {
         return TYPES.stream().filter(type -> switch (type) {
+            case "world" -> user.hasPermission(Permission.WORLD_MANAGE);
             case "vote" -> user.hasPermission(Permission.VOTE_CREATE) && user.hasPermission(Permission.VOTE_EDIT_OWN)
                     && user.hasPermission(Permission.VOTE_VIEW);
             case "news" -> user.hasPermission(Permission.POST_PUBLISH_NEWS);
@@ -52,22 +54,36 @@ public class PostService {
         return posts.popular();
     }
 
+    public List<PostTag> availableTags(CustomUserDetails user) {
+        auth.requirePermission(user, Permission.POST_EDIT_OWN);
+        return posts.availableTags(user.getUserId());
+    }
+
+    public List<String> availableColors() {
+        return posts.availableColors();
+    }
+
     public Page feed(int page, String type, String search, String sort) {
+        return feed(page,type,search,sort,null);
+    }
+
+    public Page feed(int page, String type, String search, String sort, Long world) {
+        if (world!=null && (world<1 || world>0xffff_ffffL)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         if (search.length() > 120 || type.length() > 50 || sort.length() > 15) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
-        return page(null, page, type, search, sort);
+        return page(null, page, type, search, sort,world);
     }
 
     public Page drafts(CustomUserDetails user, int page) {
         auth.requirePermission(user, Permission.POST_EDIT_OWN);
-        return page(user.getUserId(), page, "", "", "newest");
+        return page(user.getUserId(), page, "", "", "newest",null);
     }
 
-    private Page page(Integer owner, int number, String type, String search, String sort) {
+    private Page page(Integer owner, int number, String type, String search, String sort, Long world) {
         int size = PageRequest.DEFAULT_SIZE;
         int current = Math.max(1, number);
-        List<PostView> rows = posts.list(owner, size + 1, (long) (current - 1) * size, type, search, sort);
+        List<PostView> rows = posts.list(owner, size + 1, (long) (current - 1) * size, type, search, sort,world);
         return new Page(rows.stream().limit(size).toList(), current, rows.size() > size);
     }
 
@@ -76,6 +92,8 @@ public class PostService {
     }
 
     public boolean canUpdate(CustomUserDetails user, PostView post) {
+        if (post.type().equals("world")) return user != null && user.hasPermission(Permission.WORLD_MANAGE)
+                && user.hasPermission(Permission.POST_EDIT_OWN);
         if (user == null || post.ownerId() != user.getUserId() || !user.hasPermission(Permission.POST_EDIT_OWN)) {
             return false;
         }
@@ -89,6 +107,7 @@ public class PostService {
     }
 
     public boolean canRemove(CustomUserDetails user, PostView post) {
+        if (post.type().equals("world") && (user==null || !user.hasPermission(Permission.WORLD_MANAGE))) return false;
         if (user != null && post.type().equals("vote")) {
             return user.hasPermission(Permission.POST_DELETE_ALL) || user.hasPermission(Permission.VOTE_DELETE_ALL)
                     || (post.ownerId() == user.getUserId() && user.hasPermission(Permission.POST_DELETE_OWN)
@@ -107,8 +126,10 @@ public class PostService {
     @Transactional
     public boolean updatePublished(CustomUserDetails user, long id, long revision, @Valid PostForm form) {
         PostView post = editablePublished(user, id);
+        checkTimeline(form,post.type(),true);
         if (form.title().isBlank() || form.body().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        if (revision < 0 || !posts.updatePublished(user.getUserId(), id, revision, form)) return false;
+        if (revision < 0 || !posts.updatePublished(user.getUserId(), id, revision, form,
+                user.hasPermission(Permission.WORLD_MANAGE))) return false;
         posts.writeDetails(id, user.getUserId(), post.type(), form);
         log.info("Published post edited postId={} userId={}", id, user.getUserId());
         return true;
@@ -134,6 +155,7 @@ public class PostService {
         auth.requirePermission(user, Permission.POST_EDIT_OWN);
         PostView post = find(id, user.getUserId());
         requireSupported(post.type());
+        if (post.type().equals("world")) auth.requirePermission(user,Permission.WORLD_MANAGE);
         if (post.type().equals("vote")) {
             auth.requirePermission(user, Permission.VOTE_VIEW);
             auth.requirePermission(user, Permission.VOTE_EDIT_OWN);
@@ -151,11 +173,17 @@ public class PostService {
         if (!TYPES.contains(type)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
 
+    private void checkTimeline(PostForm form,String type,boolean publishing) {
+        String problem = form.timelineError(type,publishing);
+        if (problem!=null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,problem);
+    }
+
     @Transactional
     public long create(CustomUserDetails user, String type, @Valid PostForm form) {
         auth.requirePermission(user, Permission.POST_CREATE);
         auth.requirePermission(user, Permission.POST_EDIT_OWN);
         if (!writableTypes(user).contains(type)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        checkTimeline(form,type,false);
         long id = posts.create(user.getUserId(), type, form);
         if (type.equals("vote")) polls.create(id);
         posts.writeDetails(id, user.getUserId(), type, form);
@@ -166,6 +194,7 @@ public class PostService {
     @Transactional
     public boolean save(CustomUserDetails user, long id, long revision, @Valid PostForm form, boolean publish, PollDraft poll) {
         PostView draft = draft(user, id);
+        checkTimeline(form,draft.type(),publish);
         if (publish) {
             auth.requirePermission(user, Permission.POST_CREATE);
             switch (draft.type()) {

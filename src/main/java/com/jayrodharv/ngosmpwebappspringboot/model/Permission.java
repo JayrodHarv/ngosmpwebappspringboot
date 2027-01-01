@@ -67,6 +67,7 @@ public enum Permission {
     POST_DELETE_OWN,
     POST_DELETE_ALL,
     POST_PUBLISH_NEWS,
+    WORLD_MANAGE,
     POST_PUBLISH_ANNOUNCEMENT,
 
     // Comments and staff tools

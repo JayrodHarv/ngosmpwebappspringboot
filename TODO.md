@@ -1,9 +1,9 @@
 # Top Priority
-[] Add ability to attach files: images/videos to comments on posts
-[] Make replies to comments show up under the comment they are replying to, slightly indented to signify that they are a reply
-[] Add liking system for posts and comments: Allows users to like posts and comments on posts that they like
-[] Add ability to filter by likes: most likes
-[] Add discord webhook to alert discord members of new posts on the website by sending a link to the post in a discord channel
+[X] Add ability to attach files: images/videos to comments on posts
+[X] Make replies to comments show up under the comment they are replying to, slightly indented to signify that they are a reply
+[X] Add liking system for posts and comments: Allows users to like posts and comments on posts that they like
+[X] Add ability to filter by likes: most likes
+[X] Add discord webhook to alert discord members of new posts on the website by sending a link to the post in a discord channel
 
 
 # Lower Priority

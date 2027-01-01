@@ -28,14 +28,14 @@ public class MediaController {
     @PostMapping(value = "/posts/{postId}/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public List<Attachment> add(@PathVariable long postId, @RequestPart("file") MultipartFile file,
                                 @AuthenticationPrincipal CustomUserDetails user) {
-        return media.add(postId, user.getUserId(), file);
+        return media.add(postId, user, file);
     }
 
     @PreAuthorize("hasAuthority('POST_EDIT_OWN')")
     @PostMapping("/posts/{postId}/media/{fileId}/{action}")
     public List<Attachment> action(@PathVariable long postId, @PathVariable long fileId,
                                    @PathVariable String action, @AuthenticationPrincipal CustomUserDetails user) {
-        return media.action(postId, fileId, action, user.getUserId());
+        return media.action(postId, fileId, action, user);
     }
 
     @GetMapping("/media/{postId}/{fileId}")

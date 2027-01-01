@@ -1,4 +1,13 @@
 // Shared interaction for server-rendered pages.
+// Match the WCAG contrast calculation used for server-rendered pills.
+function colorInk(hex) {
+    const [r,g,b] = hex.slice(1).match(/../g).map(pair => {
+        const c = parseInt(pair,16)/255;
+        return c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4;
+    });
+    return .2126*r+.7152*g+.0722*b > .179 ? '#000' : '#fff';
+}
+
 const localClock = new Intl.DateTimeFormat('en-US', {
     year:'numeric', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', hour12:true
 });
@@ -49,6 +58,47 @@ for (const avatar of document.querySelectorAll('[data-player]')) {
 }
 
 document.querySelector('#sort')?.addEventListener('change', e => e.target.form.requestSubmit());
+document.querySelector('#world-filter')?.addEventListener('change', e => e.target.form.requestSubmit());
+document.querySelector('.world-filters')?.addEventListener('change', () => {
+    const type = document.querySelector('#world-type').value;
+    const period = document.querySelector('#world-period')?.selectedOptions[0];
+    for (const entry of document.querySelectorAll('.world-posts [data-kind]')) {
+        const date = entry.dataset.date;
+        entry.hidden = Boolean((type && entry.dataset.kind !== type) ||
+            (period?.value && (date < period.value || (period.dataset.end && date > period.dataset.end))));
+    }
+});
+
+const visits = document.querySelector('#visits');
+if (visits) {
+    const add = document.querySelector('#add-visit');
+    function renumber() {
+        add.disabled = visits.children.length >= 100;
+        [...visits.children].forEach((row, index) => {
+            row.querySelector('button').disabled = visits.children.length === 1;
+            for (const field of row.querySelectorAll('input')) {
+                field.name = field.name.replace(/\[\d+]/, `[${index}]`);
+            }
+        });
+    }
+    add.onclick = () => {
+        const row = visits.firstElementChild.cloneNode(true);
+        for (const field of row.querySelectorAll('input')) {
+            if (field.type === 'checkbox') field.checked = false;
+            else field.value = '';
+        }
+        visits.append(row);
+        renumber();
+        row.querySelector('input').focus();
+    };
+    visits.onclick = e => {
+        if (!e.target.matches('button')) return;
+        e.target.closest('.visit').remove();
+        renumber();
+        visits.querySelector('input').dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    renumber();
+}
 for (const form of document.querySelectorAll('.likes form')) {
     form.addEventListener('submit', async event => {
         event.preventDefault();

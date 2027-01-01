@@ -68,7 +68,7 @@ public class SecurityConfig {
                 }))
             .authorizeHttpRequests(auth -> auth
                 // Public pages
-                .requestMatchers("/", "/feed", "/media/**", "/auth/**", "/css/**", "/js/**", "/images/**",
+                .requestMatchers("/", "/feed", "/timeline", "/media/**", "/auth/**", "/css/**", "/js/**", "/images/**",
                                  "/error").permitAll()
                 .requestMatchers(HttpMethod.GET, "/posts/{id:[0-9]+}",
                                  "/players/{id:[0-9]+}", "/players/{id:[0-9]+}/avatar").permitAll()

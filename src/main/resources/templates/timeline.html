@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layouts/main}">
+<head><title>Server Timeline</title><script src="/js/timeline.js" defer></script></head>
+<body>
+<main layout:fragment="content" class="wrap history">
+    <div class="split heading">
+        <div><h1>Server Timeline</h1><p>Explore our worlds and the posts from each visit.</p></div>
+        <a href="/posts/new?type=world" class="btn green" sec:authorize="hasAuthority('WORLD_MANAGE') and hasAuthority('POST_EDIT_OWN') and hasAuthority('POST_CREATE')">+ Create world</a>
+    </div>
+    <p th:if="${worlds.isEmpty()}">No worlds have been published yet.</p>
+    <div class="row history-tools" hidden>
+        <div class="row panel">
+            <button id="chart-view" aria-pressed="true">Timeline</button>
+            <button id="list-view" aria-pressed="false">List</button>
+        </div>
+        <input id="history-search" type="search" aria-label="Search by world name" placeholder="Search by world name…" aria-controls="history-list" hidden>
+        <select id="history-year" aria-label="Filter by year"><option value="">All years</option></select>
+        <select id="history-group" aria-label="Group by" hidden><option value="year">By year</option><option value="world">By world</option></select>
+        <select id="history-sort" aria-label="Sort by play date" hidden>
+            <option value="newest" selected>Newest first</option>
+            <option value="oldest">Oldest first</option>
+        </select>
+        <div class="row panel" id="history-zoom">
+            <button aria-label="Zoom out">−</button><button title="Reset zoom">100%</button><button aria-label="Zoom in">+</button>
+        </div>
+    </div>
+    <div id="graphic" class="panel" hidden>
+        <div id="history-scroll" tabindex="0" aria-label="World play periods"><div id="chart"></div></div>
+        <p>◆ Post &nbsp; · &nbsp; Dashed line: open end &nbsp; · &nbsp; Select a world to see its history.</p>
+    </div>
+    <p id="history-empty" role="status" hidden>No worlds match your search.</p>
+    <div id="history-list">
+        <details class="panel world-card" th:each="w : ${worlds}" th:attr="data-color=${w.color}">
+            <summary th:with="banner=${banners.get(w.id)}">
+                <img alt="" loading="lazy" th:src="${banner == null} ? '/images/world/panorama.webp' : |/media/${w.id}/${banner}|">
+                <div><h3 th:text="${w.title}"></h3><div th:replace="~{fragments/world :: periods(${w.periods})}"></div></div>
+                <span class="world-count">[[${w.entries.size()}]] posts</span>
+            </summary>
+            <a class="world-link" th:href="|/posts/${w.id}|">View world →</a>
+            <div th:replace="~{fragments/world :: entries(${w.entries})}"></div>
+        </details>
+    </div>
+</main>
+</body>
+</html>

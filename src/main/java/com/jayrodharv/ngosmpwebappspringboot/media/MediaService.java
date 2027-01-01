@@ -1,5 +1,8 @@
 package com.jayrodharv.ngosmpwebappspringboot.media;
 
+import com.jayrodharv.ngosmpwebappspringboot.config.CustomUserDetails;
+import com.jayrodharv.ngosmpwebappspringboot.model.Permission;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,21 +66,24 @@ public class MediaService {
         return result;
     }
 
-    private void requireOwner(long post, int owner, boolean lock) {
+    private void requireEditor(long post, CustomUserDetails user, boolean lock) {
         String sql = """
-                SELECT p.post_id FROM post p WHERE p.post_id=? AND p.created_by=? AND (p.status='DRAFT'
-                    OR (p.status='PUBLISHED' AND NOT EXISTS (SELECT 1 FROM vote WHERE vote_id=p.post_id)))
+                SELECT p.post_id FROM post p JOIN post_type t USING(post_type_id)
+                WHERE p.post_id=? AND (t.slug<>'world' OR ?)
+                AND (p.created_by=? OR (t.slug='world' AND p.status='PUBLISHED'))
+                AND (p.status='DRAFT' OR (p.status='PUBLISHED' AND NOT EXISTS (SELECT 1 FROM vote WHERE vote_id=p.post_id)))
                 """;
-        if (jdbc.queryForList(sql + (lock ? " FOR UPDATE" : ""), Long.class, post, owner).isEmpty()) {
+        if (jdbc.queryForList(sql + (lock ? " FOR UPDATE" : ""), Long.class, post,
+                user.hasPermission(Permission.WORLD_MANAGE),user.getUserId()).isEmpty()) {
             throw new ResponseStatusException(NOT_FOUND);
         }
     }
 
-    public List<Attachment> add(long post, int owner, MultipartFile upload) {
-        requireOwner(post, owner, false);
+    public List<Attachment> add(long post, CustomUserDetails user, MultipartFile upload) {
+        requireEditor(post, user, false);
         try (var batch = prepare(List.of(upload))) {
             var file = batch.files.getFirst();
-            return transactions.execute(status -> attach(post, owner, file.path(), file.info(), file.hash(), file.size()));
+            return transactions.execute(status -> attach(post, user, file.path(), file.info(), file.hash(), file.size()));
         }
     }
 
@@ -138,8 +144,9 @@ public class MediaService {
         }
     }
 
-    private List<Attachment> attach(long post, int owner, Path staging, MediaProbe info, String hash, long size) {
-        requireOwner(post, owner, true);
+    private List<Attachment> attach(long post, CustomUserDetails user, Path staging, MediaProbe info, String hash, long size) {
+        requireEditor(post, user, true);
+        int owner = user.getUserId();
         var existing = attachmentIds(post);
         if (existing.size() >= 20) throw new ResponseStatusException(CONFLICT);
         long id = store(owner, staging, info, hash, size);
@@ -208,8 +215,9 @@ public class MediaService {
     }
 
     @Transactional
-    public List<Attachment> action(long post, long file, String action, int owner) {
-        requireOwner(post, owner, true);
+    public List<Attachment> action(long post, long file, String action, CustomUserDetails user) {
+        requireEditor(post, user, true);
+        int owner = user.getUserId();
         List<Long> ids = attachmentIds(post);
         int from = ids.indexOf(file);
         if (from < 0) throw new ResponseStatusException(NOT_FOUND);
